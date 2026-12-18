@@ -14,6 +14,7 @@ import (
 	"github.com/koperasi-cempaka/backend/internal/absensi"
 	"github.com/koperasi-cempaka/backend/internal/auth"
 	"github.com/koperasi-cempaka/backend/internal/db"
+	"github.com/koperasi-cempaka/backend/internal/lembur"
 	"github.com/koperasi-cempaka/backend/internal/master"
 	"github.com/koperasi-cempaka/backend/internal/sarana"
 	"github.com/koperasi-cempaka/backend/internal/sdmdata"
@@ -47,6 +48,7 @@ func main() {
 	var absen absensi.Store
 	var sarStore sarana.Store
 	var sdmStore sdmdata.Store
+	var lemburStore lembur.Store
 	if url := os.Getenv("DATABASE_URL"); url != "" {
 		pool, err := db.Open(url)
 		if err != nil {
@@ -67,13 +69,31 @@ func main() {
 		if err := auth.MuatAksesPG(pool); err != nil {
 			log.Fatalf("Gagal memuat hak akses role: %v", err)
 		}
+		if err := auth.MuatAksesUserPG(pool); err != nil {
+			log.Fatalf("Gagal memuat hak akses per user: %v", err)
+		}
+		if err := auth.MuatIzinUserPG(pool); err != nil {
+			log.Fatalf("Gagal memuat izin per user: %v", err)
+		}
 		sarStore = sarana.NewPGStore(pool)
 		sdmStore = sdmdata.NewPGStore(pool)
+		lemburStore = lembur.NewPGStore(pool)
+		// Impor karyawan awal dari CSV dan akun login-nya, hanya bila tabel karyawan masih kosong.
+		khusus, err := master.ParseRoleKhusus(os.Getenv("KARYAWAN_ROLE_KHUSUS"))
+		if err != nil {
+			log.Fatalf("%v", err)
+		}
+		if n, err := master.ImporKaryawanAwal(store, users, getenv("KARYAWAN_CSV", "../karyawan.csv"), os.Getenv("KARYAWAN_AWAL_PASSWORD"), khusus); err != nil {
+			log.Printf("CATATAN: impor karyawan awal dilewati: %v", err)
+		} else if n > 0 {
+			log.Printf("Impor karyawan awal: %d karyawan dimasukkan dari CSV", n)
+		}
 		log.Println("Penyimpanan: PostgreSQL")
 	} else {
 		users, store, absen = auth.NewUserStore(), master.NewStore(), absensi.NewMemStore()
 		sarStore = sarana.NewMemStore()
 		sdmStore = sdmdata.NewMemStore()
+		lemburStore = lembur.NewMemStore()
 		log.Println("CATATAN: DATABASE_URL kosong, data disimpan di memori dan hilang saat server dimulai ulang.")
 	}
 
@@ -108,6 +128,12 @@ func main() {
 	mux.Handle("POST /api/users", h.Protect(http.HandlerFunc(h.CreateUser)))
 	mux.Handle("PUT /api/users/{username}", h.Protect(http.HandlerFunc(h.UpdateUser)))
 	mux.Handle("DELETE /api/users/{username}", h.Protect(http.HandlerFunc(h.DeleteUser)))
+	mux.Handle("GET /api/users/{username}/akses", h.Protect(http.HandlerFunc(h.GetUserAkses)))
+	mux.Handle("PUT /api/users/{username}/akses", h.Protect(http.HandlerFunc(h.SetUserAkses)))
+	mux.Handle("DELETE /api/users/{username}/akses", h.Protect(http.HandlerFunc(h.ResetUserAkses)))
+	mux.Handle("GET /api/users/{username}/izin", h.Protect(http.HandlerFunc(h.GetUserIzin)))
+	mux.Handle("PUT /api/users/{username}/izin", h.Protect(http.HandlerFunc(h.SetUserIzin)))
+	mux.Handle("DELETE /api/users/{username}/izin", h.Protect(http.HandlerFunc(h.ResetUserIzin)))
 
 	// Data master Profile. Akses baca dicek per role; tambah/hapus khusus Administrator.
 	if err := master.ImportAreaSekali(store); err != nil {
@@ -144,6 +170,20 @@ func main() {
 	mux.Handle("GET /api/absensi/kode", h.Protect(http.HandlerFunc(ah.KodeList)))
 	mux.Handle("POST /api/absensi/kode", h.Protect(http.HandlerFunc(ah.KodeSimpan)))
 	mux.Handle("DELETE /api/absensi/kode", h.Protect(http.HandlerFunc(ah.KodeHapus)))
+	mux.Handle("GET /api/absensi/libur", h.Protect(http.HandlerFunc(ah.LiburList)))
+	mux.Handle("POST /api/absensi/libur", h.Protect(http.HandlerFunc(ah.LiburSimpan)))
+	mux.Handle("DELETE /api/absensi/libur/{tanggal}", h.Protect(http.HandlerFunc(ah.LiburHapus)))
+
+	// SDM › Pengajuan Lembur (karyawan mengajukan sendiri; Manajer SDM menyetujui dan mencatat untuk banyak karyawan).
+	lb := lembur.NewHandler(lemburStore, store, absen)
+	mux.Handle("GET /api/lembur/hari", h.Protect(http.HandlerFunc(lb.Hari)))
+	mux.Handle("GET /api/lembur/saya", h.Protect(http.HandlerFunc(lb.Saya)))
+	mux.Handle("POST /api/lembur/saya", h.Protect(http.HandlerFunc(lb.AjukanSaya)))
+	mux.Handle("GET /api/lembur/persetujuan", h.Protect(http.HandlerFunc(lb.Persetujuan)))
+	mux.Handle("PUT /api/lembur/{kode}/keputusan", h.Protect(http.HandlerFunc(lb.Putus)))
+	mux.Handle("POST /api/lembur/manajer", h.Protect(http.HandlerFunc(lb.Manajer)))
+	mux.Handle("GET /api/lembur/batch", h.Protect(http.HandlerFunc(lb.Batch)))
+	mux.Handle("GET /api/lembur/disetujui", h.Protect(http.HandlerFunc(lb.Disetujui)))
 
 	// SDM › Gaji, pengajuan cuti-izin-sakit, dan perjalanan dinas.
 	sd := sdmdata.NewHandler(sdmStore, store, absen)

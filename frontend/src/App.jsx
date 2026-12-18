@@ -18,6 +18,7 @@ import SlipSayaPage from './pages/SlipSayaPage'
 import SdmPeriodeGajiPage from './pages/SdmPeriodeGajiPage'
 import SdmIzinPage from './pages/SdmIzinPage'
 import SdmPerjadinPage from './pages/SdmPerjadinPage'
+import SdmLemburPage from './pages/SdmLemburPage'
 import SimulasiPage from './pages/SimulasiPage'
 import FormPengajuanPage from './pages/FormPengajuanPage'
 import TablePage from './pages/TablePage'
@@ -47,6 +48,7 @@ function SubPage({ menu, sub }) {
   if (sub.page === 'sarana') return <SaranaPage menu={menu} sub={sub} />
   if (sub.page === 'sdm-izin') return <SdmIzinPage menu={menu} sub={sub} />
   if (sub.page === 'sdm-perjadin') return <SdmPerjadinPage menu={menu} sub={sub} />
+  if (sub.page === 'sdm-lembur') return <SdmLemburPage menu={menu} sub={sub} />
   if (sub.page === 'sdm-gaji') return <SdmGajiPage menu={menu} sub={sub} />
   if (sub.page === 'sdm-periode-gaji') return <SdmPeriodeGajiPage menu={menu} sub={sub} />
   if (sub.page === 'slip-saya') return <SlipSayaPage menu={menu} sub={sub} />

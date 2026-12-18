@@ -24,6 +24,8 @@ ALTER TABLE users DROP COLUMN IF EXISTS tema;
 -- jadi akun yang masih berrole KARYAWAN dipindah ke Staf SDM (role SDM).
 ALTER TABLE users ADD COLUMN IF NOT EXISTS subrole TEXT NOT NULL DEFAULT '';
 UPDATE users SET role = 'SDM' WHERE role = 'KARYAWAN';
+-- Role Administrator diganti kode ASDIR dan namanya Asisten Direktur (2026-12-18). Aman dijalankan berulang.
+UPDATE users SET role = 'ASDIR' WHERE role = 'ADMIN';
 
 -- Daftar Bank: satu baris = satu bank. Persentase dalam %, nominal dalam rupiah.
 CREATE TABLE IF NOT EXISTS bank (
@@ -334,6 +336,21 @@ CREATE TABLE IF NOT EXISTS role_akses (
     diubah  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Hak akses khusus per user (Daftar User › Hak akses). Bila ada, menggantikan hak akses role user itu (2026-12-18).
+CREATE TABLE IF NOT EXISTS user_akses (
+    username TEXT PRIMARY KEY REFERENCES users(username) ON DELETE CASCADE,
+    akses    TEXT[] NOT NULL,
+    diubah   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Izin kelola per user (Daftar User › Izin), menggantikan izin kelola bawaan role (2026-12-18).
+CREATE TABLE IF NOT EXISTS user_izin (
+    username TEXT PRIMARY KEY REFERENCES users(username) ON DELETE CASCADE,
+    izin     TEXT[] NOT NULL,
+    diubah   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+UPDATE role_akses SET kode = 'ASDIR' WHERE kode = 'ADMIN' AND NOT EXISTS (SELECT 1 FROM role_akses WHERE kode = 'ASDIR');
+
 CREATE TABLE IF NOT EXISTS gaji_karyawan (
     karyawan    TEXT PRIMARY KEY REFERENCES karyawan(kode),
     gaji_pokok  BIGINT NOT NULL DEFAULT 0,
@@ -437,3 +454,29 @@ CREATE TABLE IF NOT EXISTS perjalanan_dinas_bukti (
     dibuat    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS perjalanan_dinas_bukti_perjadin ON perjalanan_dinas_bukti (perjadin);
+
+-- Hari libur tambahan dari menu Absensi › Hari Libur (tanggal merah dan libur lain).
+CREATE TABLE IF NOT EXISTS hari_libur (
+    tanggal    DATE PRIMARY KEY,
+    keterangan TEXT NOT NULL DEFAULT ''
+);
+-- Hari kerja tambahan: tanggal yang biasanya libur (mis. Sabtu) tetapi dianggap hari kerja.
+ALTER TABLE hari_libur ADD COLUMN IF NOT EXISTS kerja_tambahan BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Pengajuan lembur (total jam, tanpa nilai rupiah). Status: Diajukan, Disetujui, Ditolak.
+CREATE TABLE IF NOT EXISTS pengajuan_lembur (
+    id            BIGSERIAL PRIMARY KEY,
+    kode          TEXT GENERATED ALWAYS AS ('LBR-' || lpad(id::text, 6, '0')) STORED UNIQUE,
+    karyawan      TEXT NOT NULL REFERENCES karyawan(kode),
+    tanggal       DATE NOT NULL,
+    jam           NUMERIC(5,2) NOT NULL,
+    hari_libur    BOOLEAN NOT NULL DEFAULT FALSE,
+    status        TEXT NOT NULL DEFAULT 'Diajukan',
+    diajukan_oleh TEXT NOT NULL DEFAULT '',
+    diputus_oleh  TEXT NOT NULL DEFAULT '',
+    dibuat        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS pengajuan_lembur_karyawan ON pengajuan_lembur (karyawan);
+-- Pengajuan batch dari Manajer SDM: satu batch berisi beberapa karyawan dengan tanggal dan jam yang sama.
+ALTER TABLE pengajuan_lembur ADD COLUMN IF NOT EXISTS batch TEXT NOT NULL DEFAULT '';
+ALTER TABLE pengajuan_lembur ADD COLUMN IF NOT EXISTS konteks TEXT NOT NULL DEFAULT '';

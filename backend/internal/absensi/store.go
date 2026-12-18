@@ -17,6 +17,7 @@ var (
 // Store menyimpan absensi dan daftar lokasi kantor. Ada dua implementasi:
 // memori (DATABASE_URL kosong) dan PostgreSQL.
 type Store interface {
+	LiburStore
 	Get(karyawan, tanggal string) (*Record, error) // nil bila belum ada
 	Masuk(rec Record) error                        // ErrSudahAbsen bila sudah ada
 	Pulang(karyawan, tanggal string, jam time.Time, lokasi Lokasi, lokasiNama string, jarak float64, foto string) error
@@ -35,10 +36,12 @@ type MemStore struct {
 	seq    int
 
 	kodeAbsen map[string]KodeAbsen // kode IMS/IPC; kunci karyawan|tanggal|slot (kode.go)
+
+	libur map[string]HariLibur // hari libur tambahan; kunci tanggal (libur.go)
 }
 
 func NewMemStore() *MemStore {
-	return &MemStore{data: map[string]Record{}}
+	return &MemStore{data: map[string]Record{}, libur: map[string]HariLibur{}}
 }
 
 func key(karyawan, tanggal string) string { return karyawan + "|" + tanggal }

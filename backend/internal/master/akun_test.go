@@ -53,7 +53,7 @@ func testAkunKaryawan(t *testing.T, users auth.Users, store Repo) {
 	if rec := do(mux, keu, "POST", "/api/master/karyawan/"+kode+"/akun", akun); rec.Code != http.StatusForbidden {
 		t.Errorf("keuangan membuat akun: %d", rec.Code)
 	}
-	if rec := do(mux, sdm, "POST", "/api/master/karyawan/"+kode+"/akun", `{"username":"x.adm","password":"kataSandi1","role":"ADMIN"}`); rec.Code != http.StatusForbidden {
+	if rec := do(mux, sdm, "POST", "/api/master/karyawan/"+kode+"/akun", `{"username":"x.adm","password":"kataSandi1","role":"ASDIR"}`); rec.Code != http.StatusForbidden {
 		t.Errorf("admin sdm memberi role Administrator: %d", rec.Code)
 	}
 	if rec := do(mux, sdm, "POST", "/api/master/karyawan/"+kode+"/akun", akun); rec.Code != http.StatusCreated {

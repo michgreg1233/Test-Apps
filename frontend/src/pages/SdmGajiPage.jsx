@@ -192,19 +192,34 @@ export default function SdmGajiPage({ menu, sub }) {
           onClose={() => setLihat(null)}
           footer={<button type="button" className="btn-outline" onClick={() => setLihat(null)}>Tutup</button>}
         >
-          <div className="detail-section"><dl>
-            <dt>NIP</dt><dd>{lihat.nip || '–'}</dd>
-            <dt>Nama</dt><dd>{lihat.nama}</dd>
-            <dt>Status Kerja</dt><dd>{lihat.status_kerja || '–'}</dd>
-            <dt>No. Rekening</dt><dd>{lihat.no_rekening || '–'}</dd>
-            <dt>Total Gaji</dt><dd><Rupiah value={lihat.total} /></dd>
-            <dt>Gaji Pokok (65%)</dt><dd><Rupiah value={b.pokok} /></dd>
-            <dt>Tunjangan Jabatan (20%)</dt><dd><Rupiah value={b.jabatan} /></dd>
-            <dt>Tunjangan Makan (8%)</dt><dd><Rupiah value={b.makan} /></dd>
-            <dt>Tunjangan Transport (7%)</dt><dd><Rupiah value={b.transport} /></dd>
-            <dt>Tanggal Awal PKWT</dt><dd>{formatCell(lihat.pkwt_awal, 'date')}</dd>
-            <dt>Tanggal Akhir PKWT</dt><dd>{formatCell(lihat.pkwt_akhir, 'date')}</dd>
-          </dl></div>
+          <div className="gaji-lihat">
+            <section>
+              <h4>Karyawan</h4>
+              <dl>
+                <div className="gaji-baris"><dt>NIP</dt><dd>{lihat.nip || '–'}</dd></div>
+                <div className="gaji-baris"><dt>Nama</dt><dd>{lihat.nama}</dd></div>
+                <div className="gaji-baris"><dt>Status Kerja</dt><dd>{lihat.status_kerja || '–'}</dd></div>
+                <div className="gaji-baris"><dt>No. Rekening</dt><dd>{lihat.no_rekening || '–'}</dd></div>
+              </dl>
+            </section>
+            <section>
+              <h4>Rincian Gaji</h4>
+              <dl>
+                <div className="gaji-baris"><dt>Gaji Pokok (65%)</dt><dd><Rupiah value={b.pokok} /></dd></div>
+                <div className="gaji-baris"><dt>Tunjangan Jabatan (20%)</dt><dd><Rupiah value={b.jabatan} /></dd></div>
+                <div className="gaji-baris"><dt>Tunjangan Makan (8%)</dt><dd><Rupiah value={b.makan} /></dd></div>
+                <div className="gaji-baris"><dt>Tunjangan Transport (7%)</dt><dd><Rupiah value={b.transport} /></dd></div>
+                <div className="gaji-baris gaji-total"><dt>Total Gaji</dt><dd><Rupiah value={lihat.total} /></dd></div>
+              </dl>
+            </section>
+            <section>
+              <h4>Masa PKWT</h4>
+              <dl>
+                <div className="gaji-baris"><dt>Tanggal Awal PKWT</dt><dd>{formatCell(lihat.pkwt_awal, 'date')}</dd></div>
+                <div className="gaji-baris"><dt>Tanggal Akhir PKWT</dt><dd>{formatCell(lihat.pkwt_akhir, 'date')}</dd></div>
+              </dl>
+            </section>
+          </div>
         </Modal>
       )}
 

@@ -27,7 +27,8 @@ export function formatCell(value, type) {
   if (type === 'number') return Number(value).toLocaleString('id-ID')
   if (type === 'date') return formatTanggal(value)
   if (type === 'status') {
-    const cls = ['Aktif', 'ACTIVE'].includes(value) ? 'ok' : ['Nonaktif', 'INACTIVE'].includes(value) ? 'off' : 'warn'
+    // Aktif hijau, Nonaktif merah, Cuti abu-abu (Mich, 2026-12-18). Nilai lain tetap kuning.
+    const cls = ['Aktif', 'ACTIVE'].includes(value) ? 'hijau' : ['Nonaktif', 'INACTIVE'].includes(value) ? 'bad' : value === 'Cuti' ? 'off' : 'warn'
     return <span className={`pill ${cls}`}>{value}</span>
   }
   if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)) return formatTanggal(value)

@@ -43,7 +43,7 @@ func UbahAkses(kode string, akses []string) error {
 		}
 	}
 	if kode == RoleAdmin {
-		return InputError("Akses Administrator tidak bisa diubah")
+		return InputError("Akses Asisten Direktur tidak bisa diubah")
 	}
 	var bersih []string
 	seen := map[string]bool{}

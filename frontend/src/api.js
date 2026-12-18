@@ -31,6 +31,14 @@ export const api = {
     }),
   setRoleAkses: (kode, akses) =>
     request(`/api/roles/${enc(kode)}/akses`, { method: 'PUT', body: JSON.stringify({ akses }) }),
+  getUserAkses: (username) => request(`/api/users/${enc(username)}/akses`),
+  setUserAkses: (username, akses) =>
+    request(`/api/users/${enc(username)}/akses`, { method: 'PUT', body: JSON.stringify({ akses }) }),
+  resetUserAkses: (username) => request(`/api/users/${enc(username)}/akses`, { method: 'DELETE' }),
+  getUserIzin: (username) => request(`/api/users/${enc(username)}/izin`),
+  setUserIzin: (username, izin) =>
+    request(`/api/users/${enc(username)}/izin`, { method: 'PUT', body: JSON.stringify({ izin }) }),
+  resetUserIzin: (username) => request(`/api/users/${enc(username)}/izin`, { method: 'DELETE' }),
   updateUser: (username, data) =>
     request(`/api/users/${enc(username)}`, { method: 'PUT', body: JSON.stringify(data) }),
   update: (entity, id, data) =>
@@ -61,6 +69,7 @@ export const api = {
   absensiHari: () => request('/api/absensi/hari-ini'),
   absenKirim: (jenis, data) => request(`/api/absensi/${jenis}`, { method: 'POST', body: JSON.stringify(data) }),
   absensiRekap: (dari, sampai) => request(`/api/absensi/rekap?dari=${enc(dari)}&sampai=${enc(sampai)}`),
+  lemburDisetujui: (dari, sampai) => request(`/api/lembur/disetujui?dari=${enc(dari)}&sampai=${enc(sampai)}`),
   absensiFoto: (karyawan, tanggal, jenis) =>
     request(`/api/absensi/foto?karyawan=${enc(karyawan)}&tanggal=${enc(tanggal)}&jenis=${enc(jenis)}`),
   absensiLokasi: () => request('/api/absensi/lokasi'),
@@ -112,6 +121,20 @@ export const api = {
   putusPerjadin: (kode, data) => request(`/api/sdm/perjadin/${enc(kode)}/keputusan`, { method: 'PUT', body: JSON.stringify(data) }),
   unggahBukti: (kode, data) => request(`/api/sdm/perjadin/${enc(kode)}/bukti`, { method: 'POST', body: JSON.stringify(data) }),
   bukti: (kode, id) => request(`/api/sdm/perjadin/${enc(kode)}/bukti/${enc(id)}`),
+  // SDM › Absensi: hari libur tambahan (tanggal merah dan libur lain) untuk batas jam lembur.
+  absensiLibur: () => request('/api/absensi/libur'),
+  simpanLibur: (data) => request('/api/absensi/libur', { method: 'POST', body: JSON.stringify(data) }),
+  hapusLibur: (tanggal) => request(`/api/absensi/libur/${enc(tanggal)}`, { method: 'DELETE' }),
+  // SDM › Pengajuan Lembur: karyawan mengajukan sendiri; Manajer SDM menyetujui dan mencatat untuk banyak karyawan.
+  lemburHari: (tanggal) => request(`/api/lembur/hari?tanggal=${enc(tanggal)}`),
+  lemburSaya: () => request('/api/lembur/saya'),
+  ajukanLembur: (data) => request('/api/lembur/saya', { method: 'POST', body: JSON.stringify(data) }),
+  lemburPersetujuan: () => request('/api/lembur/persetujuan'),
+  putusLembur: (kode, status) =>
+    request(`/api/lembur/${enc(kode)}/keputusan`, { method: 'PUT', body: JSON.stringify({ status }) }),
+  lemburManajer: (items, konteks) =>
+    request('/api/lembur/manajer', { method: 'POST', body: JSON.stringify({ items, konteks }) }),
+  lemburBatch: () => request('/api/lembur/batch'),
   remove: (entity, id) =>
     request(entity === 'users' ? `/api/users/${enc(id)}` : `/api/master/${enc(entity)}/${enc(id)}`, {
       method: 'DELETE',

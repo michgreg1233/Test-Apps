@@ -25,7 +25,7 @@ type Role struct {
 }
 
 const (
-	RoleAdmin = "ADMIN"
+	RoleAdmin = "ASDIR"
 	// SubRoleKaryawan: sub-role tambahan yang bisa dipasang ke user dengan role apa pun.
 	// Memberi akses absensi, pengajuan, perjalanan dinas, dan daftar master (baca saja).
 	SubRoleKaryawan = "KARYAWAN"
@@ -36,6 +36,7 @@ const (
 	// Admin/Manajer SDM memutuskan. Gaji hanya untuk Admin SDM dan Manajer SDM.
 	PengajuanIzin   = "sdm/pengajuan-cuti-izin-sakit"
 	PerjalananDinas = "sdm/perjalanan-dinas"
+	PengajuanLembur = "sdm/pengajuan-lembur"
 	Gaji            = "sdm/gaji"
 )
 
@@ -57,14 +58,14 @@ var daftarMaster = []string{
 }
 
 // sdmStaf: submenu SDM selain Gaji, untuk role yang memegang bagian SDM tanpa melihat gaji.
-var sdmStaf = gabung([]string{"sdm/data-karyawan", Absensi, PengajuanIzin, PerjalananDinas, "sdm/slip-saya"}, daftarMaster)
+var sdmStaf = gabung([]string{"sdm/data-karyawan", Absensi, PengajuanIzin, PerjalananDinas, PengajuanLembur, "sdm/slip-saya"}, daftarMaster)
 
 // pengajuanKaryawan: menu yang dimiliki setiap karyawan, termasuk daftar master (baca saja).
-var pengajuanKaryawan = gabung([]string{Absensi, PengajuanIzin, PerjalananDinas, "sdm/slip-saya"}, daftarMaster)
+var pengajuanKaryawan = gabung([]string{Absensi, PengajuanIzin, PerjalananDinas, PengajuanLembur, "sdm/slip-saya"}, daftarMaster)
 
-var roles = []Role{
+var rolesBawaan = []Role{
 	{
-		Kode: RoleAdmin, Prefix: "ADM", Nama: "Administrator",
+		Kode: RoleAdmin, Prefix: "ADM", Nama: "Asisten Direktur",
 		Deskripsi: "Akses penuh ke seluruh menu, termasuk menambah/mengubah/menghapus user dan data master",
 		Akses:     []string{"*"}, Kelola: true,
 	},
@@ -121,6 +122,68 @@ var roles = []Role{
 	},
 }
 
+// rolesJabatan: role per jabatan karyawan Pusat (Mich, 2026-12-18). Nama role sama dengan jabatan.
+// Hak akses awal menyalin role bawaan terdekat dan ditandai Tebakan sampai dikonfirmasi tim pusat.
+var rolesJabatanDasar = []Role{
+	jabatan("MANAGER_BISNIS", "MBS", "Manager Bisnis", "MANAJER"),
+	jabatan("ADMIN_COLL_BISNIS", "ACB", "Admin Coll & Bisnis", "ADMIN_BISNIS"),
+	jabatan("MANAGER_KEUANGAN", "MKE", "Manager Keuangan", "MANAJER"),
+	jabatan("ADMIN_KEUANGAN", "AKE", "Admin Keuangan", "KEUANGAN"),
+	jabatan("ADMIN_KOPERASI", "AKO", "Admin Koperasi", "KEUANGAN"),
+	jabatan("MANAGER_INTERNAL_CONTROL", "MIC", "Manager Internal Control", "MANAJER"),
+	jabatan("ADMIN_INTERNAL_CONTROL", "AIC", "Admin Internal Control", "KEUANGAN"),
+	jabatan("MANAGER_AUDIT_INTERNAL", "MAI", "Manager Audit Internal", "MANAJER"),
+	jabatan("ADMIN_AUDIT_INTERNAL", "AAI", "Admin Audit Internal", "KEUANGAN"),
+	jabatan("SPV_OPERASIONAL", "SPV", "SPV Operasional", "OPERASIONAL"),
+	jabatan("KADEPT_COLLECTION", "KDC", "Kadept.Collection", "MANAJER"),
+	jabatan("COLLECTION_OPERASIONAL", "COP", "Collection- Operasional", "OPERASIONAL"),
+	jabatan("ADMIN_OPERASIONAL", "AOP", "Admin Operasional", "OPERASIONAL"),
+	jabatan("MANAGER_SDM_SARANA", "MSS", "Manager SDM & Sarana", "MANAJER_SDM"),
+	jabatan("ADMIN_SDM_SARANA", "ASS", "Admin SDM & Sarana", "ADMIN_SDM"),
+	jabatan("ADMIN_SARANA", "ASA", "Admin Sarana", "ADMIN_SARANA_PRASARANA"),
+	jabatan("STAFF_SARANA", "SSA", "Staff Sarana", "ADMIN_SARANA_PRASARANA"),
+	jabatan("IT", "ITU", "IT", "SDM"),
+	jabatan("SEKRETARIATAN", "SKR", "Sekretariatan", "SDM"),
+}
+
+// rolesJabatan: rolesJabatanDasar ditambah hak akses khusus per role (Mich, 2026-12-18):
+// Manager Bisnis ikut mengelola Form dan Daftar Pengajuan.
+var rolesJabatan = tambahAksesRole(rolesJabatanDasar, map[string][]string{
+	"MANAGER_BISNIS": {"pelayanan/daftar-pengajuan", "pelayanan/form-pengajuan"},
+})
+
+// tambahAksesRole menambahkan hak akses ke role tertentu tanpa mengubah slice asalnya.
+func tambahAksesRole(daftar []Role, tambahan map[string][]string) []Role {
+	out := make([]Role, len(daftar))
+	for i, r := range daftar {
+		if extra, ok := tambahan[r.Kode]; ok {
+			r.Akses = gabung(append(append([]string{}, r.Akses...), extra...))
+		}
+		out[i] = r
+	}
+	return out
+}
+
+// jabatan membuat role jabatan dengan hak akses dan data kelola salinan dari role bawaan dasar.
+func jabatan(kode, prefix, nama, dasar string) Role {
+	var src Role
+	for _, r := range rolesBawaan {
+		if r.Kode == dasar {
+			src = r
+		}
+	}
+	return Role{
+		Kode: kode, Prefix: prefix, Nama: nama,
+		Deskripsi:  "Role jabatan " + nama + ". Hak akses awal menyalin " + src.Nama + ", perlu dikonfirmasi.",
+		Akses:      src.Akses,
+		KelolaData: src.KelolaData,
+		Tebakan:    true,
+	}
+}
+
+// roles: role bawaan lalu role jabatan.
+var roles = append(append([]Role{}, rolesBawaan...), rolesJabatan...)
+
 // subRoles: sub-role tambahan. Akses efektif user = akses role utama + akses sub-role.
 var subRoles = []Role{
 	{
@@ -156,10 +219,18 @@ func EfektifRole(u User) (Role, bool) {
 	if !ok {
 		return Role{}, false
 	}
-	if sub, ok := SubRoleByKode(u.SubRole); ok && u.SubRole != "" {
+	if ubahan, ada := aksesUserDari(u.Username); ada {
+		r.Akses = ubahan // hak akses khusus user menggantikan role dan sub-role
+	} else if sub, ok := SubRoleByKode(u.SubRole); ok && u.SubRole != "" {
 		r.Akses = gabung(r.Akses, sub.Akses)
 	}
 	r.Akses = tanpaGaji(u.Role, r.Akses)
+	if izin, ada := izinUserDari(u.Username); ada {
+		r.KelolaData = izin // izin per user menggantikan izin kelola bawaan role
+	}
+	if !roleBolehGaji[u.Role] {
+		r.KelolaData = tanpaIzinGaji(r.KelolaData)
+	}
 	return r, true
 }
 
@@ -167,7 +238,7 @@ func EfektifRole(u User) (Role, bool) {
 // Berlaku juga untuk hak akses yang diubah lewat Daftar Role (role_akses), jadi aturan ini tidak bisa dilewati dari sana.
 // Wildcard "*" dan "sdm/*" pada role lain diganti daftar menu SDM staf (tanpa gaji).
 func tanpaGaji(role string, akses []string) []string {
-	if role == RoleAdmin || role == "ADMIN_SDM" || role == "MANAJER_SDM" {
+	if role == RoleAdmin || role == "ADMIN_SDM" || role == "MANAJER_SDM" || role == "ADMIN_SDM_SARANA" || role == "MANAGER_SDM_SARANA" {
 		return akses
 	}
 	out := make([]string, 0, len(akses))
@@ -238,4 +309,15 @@ func CanManageEntity(u User, entity string) bool {
 		}
 	}
 	return false
+}
+
+// tanpaIzinGaji membuang izin kelola gaji untuk role yang tidak berhak (lihat roleBolehGaji).
+func tanpaIzinGaji(izin []string) []string {
+	out := make([]string, 0, len(izin))
+	for _, i := range izin {
+		if i != "gaji" {
+			out = append(out, i)
+		}
+	}
+	return out
 }

@@ -289,7 +289,12 @@ func (p *PGStore) Update(entity, kode string, in map[string]string) (Row, error)
 			}
 		}
 		for _, c := range cols { // nama kolom dari definisi `editable`, bukan input bebas
-			args = append(args, row[c]) // kosong → NULL
+			if _, ada := row[c]; !ada {
+				// Kosong: pakai nilai bawaan kolom. Kolom teks wajib (mis. no_rekening, divisi) jadi '', kolom lain NULL.
+				sets = append(sets, fmt.Sprintf("%s = DEFAULT", c))
+				continue
+			}
+			args = append(args, row[c])
 			sets = append(sets, fmt.Sprintf("%s = $%d", c, len(args)))
 		}
 		for _, f := range fields {

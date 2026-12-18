@@ -6,6 +6,7 @@ import DataTable from '../components/DataTable'
 import InputTanggal from '../components/InputTanggal'
 import Icon from '../components/Icon'
 import Modal from '../components/Modal'
+import HariLiburCard from '../components/HariLibur'
 
 const JAM = { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }
 const TANGGAL_PANJANG = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }
@@ -95,6 +96,7 @@ function bulanIni() {
 }
 
 export default function AbsensiPage({ menu, sub }) {
+  const [liburVer, setLiburVer] = useState(0) // naik setiap daftar hari libur berubah, agar data PDF dimuat ulang
   const { user } = useAuth()
   const kelola = user.kelola || (user.kelola_data || []).includes('karyawan')
   const [hari, setHari] = useState(null)
@@ -173,9 +175,10 @@ export default function AbsensiPage({ menu, sub }) {
       )}
 
       <LokasiCard kelola={kelola} onChanged={(msg) => { setFlash(msg); muat() }} setError={setError} />
+      <HariLiburCard kelola={kelola} onChanged={(msg) => { setFlash(msg); muat(); setLiburVer((v) => v + 1) }} />
       </div>
 
-      {kelola && <RekapCard />}
+      {kelola && <RekapCard liburVer={liburVer} />}
 
       {absenJenis && (
         <AbsenModal
@@ -337,14 +340,16 @@ function DaftarLokasi({ kelola, onChanged, setError, onClose }) {
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 
 // Hari kerja sama dengan backend: Senin–Jumat, dan Sabtu pada tanggal 1–7.
-function hariKerjaRentang(dari, sampai) {
+// ikut: tanggal (YYYY-MM-DD) yang selalu dicetak, yaitu hari kerja tambahan dan tanggal yang ada lembur disetujui.
+function hariKerjaRentang(dari, sampai, ikut) {
   const nama = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
   const out = []
   const akhir = new Date(sampai + 'T00:00:00Z')
   for (let d = new Date(dari + 'T00:00:00Z'); d <= akhir; d.setUTCDate(d.getUTCDate() + 1)) {
     const hari = d.getUTCDay()
-    if (hari === 0 || (hari === 6 && d.getUTCDate() > 7)) continue
-    out.push({ tgl: d.toISOString().slice(0, 10), hari: nama[hari] })
+    const tgl = d.toISOString().slice(0, 10)
+    if (!ikut.has(tgl) && (hari === 0 || (hari === 6 && d.getUTCDate() > 7))) continue
+    out.push({ tgl, hari: nama[hari] })
   }
   return out
 }
@@ -400,10 +405,12 @@ function selDasar(k, tgl, hariIni, peta, pendukung, opsi) {
 // Kelas warna untuk kode status (D, S, I, C, A, IMS, IPC, TA) di cetak dan di layar.
 const kodeCls = (v) => (['D', 'S', 'I', 'C', 'A', 'IMS', 'IPC', 'TA'].includes(v) ? ` kode-${v}` : '')
 
-function cetakRekap(terfilter, semua, dari, sampai, pendukung, opsi, ubahan) {
-  const hari = hariKerjaRentang(dari, sampai)
+function cetakRekap(terfilter, semua, dari, sampai, pendukung, opsi, ubahan, lemburRows, kerjaTambahan) {
+  const hari = hariKerjaRentang(dari, sampai, new Set([...kerjaTambahan, ...lemburRows.map((r) => r.tanggal)]))
   const hariIni = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
   const peta = new Map(semua.map((r) => [`${r.karyawan}|${r.tanggal}`, r]))
+  // Lembur yang sudah disetujui: kolom Cek Out diberi latar abu-abu dan tanda L.
+  const lembur = new Set(lemburRows.map((r) => `${r.karyawan}|${r.tanggal}`))
   // Semua karyawan aktif. Bila ada filter atau pencarian di tabel, hanya karyawan yang tersisa.
   const adaFilter = terfilter.length < semua.length
   const kodeTerpilih = new Set(terfilter.map((r) => r.karyawan))
@@ -425,10 +432,17 @@ function cetakRekap(terfilter, semua, dari, sampai, pendukung, opsi, ubahan) {
   const isiBaris = pegawai.map((k, i) => {
     const sel = hari.map((h) => {
       const c = selAbsensi(k.kode, h.tgl, hariIni, peta, pendukung, opsi, ubahan)
+      // Tanpa absen (atau belum berlalu) sel digabung. Bila ada lembur disetujui, Cek Out tetap dipisah agar bisa diberi L.
+      // Hari libur yang ada lembur tanpa absen: kode A tidak dipakai (bukan alfa), Cek Out diberi L.
+      if (c.gabung !== undefined && lembur.has(`${k.kode}|${h.tgl}`)) {
+        const kode = c.gabung === 'A' ? '' : c.gabung
+        return `<td class="jam${kodeCls(kode)}">${esc(kode)}</td><td class="jam lembur"><b class="tanda-lembur">L</b></td>`
+      }
       if (c.gabung !== undefined) return `<td colspan="2" class="tengah${kodeCls(c.gabung)}">${esc(c.gabung)}</td>`
       const clsM = c.clsMasuk ?? (c.tandaMasuk ? 'telat' : kodeCls(c.masuk).trim())
       const clsP = c.clsPulang ?? (c.tandaPulang ? 'telat' : kodeCls(c.pulang).trim())
-      return `<td class="jam ${clsM}">${esc(c.masuk)}</td><td class="jam ${clsP}">${esc(c.pulang)}</td>`
+      const adaLembur = lembur.has(`${k.kode}|${h.tgl}`)
+      return `<td class="jam ${clsM}">${esc(c.masuk)}</td><td class="jam ${clsP}${adaLembur ? ' lembur' : ''}">${esc(c.pulang)}${adaLembur ? ' <b class="tanda-lembur">L</b>' : ''}</td>`
     })
     return `<tr><td class="tengah no">${i + 1}</td><td class="nama">${esc(k.nama)}</td>${opsi.divisi ? `<td class="div">${esc(k.divisi || '')}</td>` : ''}${opsi.jabatan ? `<td class="jab">${esc(k.jabatan || '')}</td>` : ''}${sel.join('')}</tr>`
   })
@@ -456,6 +470,8 @@ function cetakRekap(terfilter, semua, dari, sampai, pendukung, opsi, ubahan) {
   .kode-A { background: #ff6b6b; }
   .kode-IMS, .kode-IPC { background: #ffc000; }
   .latar-IMS, .latar-IPC { background: #ffc000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .lembur { background: #d0d4d9; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .tanda-lembur { font-weight: 700; margin-left: 2px; }
   .kode-TA { background: #ffff66; }
   .telat { background: #33ff33; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .legenda-kode { margin: 0 0 4px; line-height: 1.8; }
@@ -474,7 +490,8 @@ function cetakRekap(terfilter, semua, dari, sampai, pendukung, opsi, ubahan) {
 <span class="sw kode-TA">TA</span> Tidak absen (hanya masuk atau hanya pulang) ·
 <span class="sw kode-IMS">IMS</span> Ditetapkan Admin SDM di Cek In ·
 <span class="sw kode-IPC">IPC</span> Ditetapkan Admin SDM di Cek Out (bila ada jam, jam tampil dengan latar kuning) ·
-<span class="sw telat">08.15</span> Terlambat (Cek In) dan pulang cepat (Cek Out), hijau terang</div>
+<span class="sw telat">08.15</span> Terlambat (Cek In) dan pulang cepat (Cek Out), hijau terang ·
+<span class="sw lembur">L</span> Lembur yang sudah disetujui (latar abu-abu di Cek Out)</div>
 <p class="legenda">Jam masuk 08.15 · Batas terlambat 08.30 · Jam pulang 17.00</p>
 <table>
 <thead><tr>${kepala1}${kepalaTgl}</tr><tr>${kepalaCek}</tr></thead>
@@ -497,7 +514,7 @@ function cetakRekap(terfilter, semua, dari, sampai, pendukung, opsi, ubahan) {
 }
 
 // Rekap absensi untuk Admin SDM / Manajer SDM, dengan lihat foto masuk dan pulang.
-function RekapCard() {
+function RekapCard({ liburVer }) {
   const [{ dari, sampai }, setRentang] = useState(bulanIni)
   const [hasil, setHasil] = useState(null) // {dari, sampai, rows, error}
   const [foto, setFoto] = useState(null) // {judul, src}
@@ -532,6 +549,30 @@ function RekapCard() {
       setErrUbah(e.message)
     }
   }
+
+  // Lembur yang sudah disetujui pada rentang ini, dipakai untuk tanda L di Ekspor PDF.
+  // Juga memuat hari kerja tambahan dari Hari Libur; liburVer naik setiap daftar libur berubah.
+  const [lembur, setLembur] = useState({ dari: '', sampai: '', rows: [], kerja: new Set(), error: '' })
+  const lemburSiap = lembur.dari === dari && lembur.sampai === sampai && !lembur.error
+
+  useEffect(() => {
+    let alive = true
+    Promise.all([api.lemburDisetujui(dari, sampai), api.absensiLibur()])
+      .then(([l, h]) =>
+        alive &&
+        setLembur({
+          dari,
+          sampai,
+          rows: l.rows || [],
+          kerja: new Set((h.libur || []).filter((x) => x.kerja_tambahan).map((x) => x.tanggal)),
+          error: '',
+        }),
+      )
+      .catch((e) => alive && setLembur({ dari, sampai, rows: [], kerja: new Set(), error: e.message }))
+    return () => {
+      alive = false
+    }
+  }, [dari, sampai, liburVer])
 
   useEffect(() => {
     let alive = true
@@ -660,6 +701,7 @@ function RekapCard() {
           footer={<button type="button" className="btn-outline" onClick={() => setPilihCetak(false)}>Tutup</button>}
         >
           {pendukung.error && <div className="alert" role="alert">Data izin, perjalanan dinas, atau karyawan belum termuat: {pendukung.error}</div>}
+          {lembur.error && <div className="alert" role="alert">Data lembur belum termuat: {lembur.error}</div>}
           <div className="form-grid">
             <label className="pilihan-cek"><input type="checkbox" checked={opsi.jabatan} onChange={(e) => setOpsi((s) => ({ ...s, jabatan: e.target.checked }))} /> Tampilkan kolom jabatan</label>
             <label className="pilihan-cek"><input type="checkbox" checked={opsi.divisi} onChange={(e) => setOpsi((s) => ({ ...s, divisi: e.target.checked }))} /> Tampilkan kolom divisi</label>
@@ -672,15 +714,15 @@ function RekapCard() {
               <strong key={k} className={`kode-${k} pilihan-kode`}>{k}</strong>
             ))}
           </div>
-          <p className="muted">Kode D, S, I, dan C hanya dari pengajuan yang sudah disetujui. TA untuk yang hanya absen masuk atau hanya absen pulang, dan A untuk yang sama sekali tidak absen. Kode L belum dimasukkan.</p>
+          <p className="muted">Kode D, S, I, dan C hanya dari pengajuan yang sudah disetujui. TA untuk yang hanya absen masuk atau hanya absen pulang, dan A untuk yang sama sekali tidak absen. Kode L ditandai pada Cek Out dengan latar abu-abu.</p>
           <div className="pilihan-tombol">
             <button
               type="button"
               className="btn-primary"
-              disabled={Boolean(pendukung.error)}
+              disabled={Boolean(pendukung.error) || !lemburSiap}
               onClick={() => {
                 setPilihCetak(false)
-                cetakRekap(terfilter, rows, dari, sampai, pendukung, opsi, new Map(ubahan.map((u) => [`${u.karyawan}|${u.tanggal}|${u.slot}`, u.kode])))
+                cetakRekap(terfilter, rows, dari, sampai, pendukung, opsi, new Map(ubahan.map((u) => [`${u.karyawan}|${u.tanggal}|${u.slot}`, u.kode])), lembur.rows, lembur.kerja)
               }}
             >
               Ekspor PDF

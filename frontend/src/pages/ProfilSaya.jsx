@@ -195,7 +195,7 @@ function FormData({ user, onSaved }) {
   return (
     <div className="card profil-form">
       <h3>Data Pribadi</h3>
-      <p className="muted">Nama dan kata sandi akun Anda. Username dan role hanya bisa diubah oleh Administrator.</p>
+      <p className="muted">Nama dan kata sandi akun Anda. Username dan role hanya bisa diubah oleh Asisten Direktur.</p>
       {ok && <div className="success" role="status">{ok}</div>}
       <div>
         <button type="button" className="btn-primary" onClick={() => { setOk(''); setBuka(true) }}>

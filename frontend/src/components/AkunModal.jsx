@@ -3,7 +3,7 @@ import { api } from '../api'
 import { useAuth } from '../AuthContext'
 import Modal from './Modal'
 
-// Membuat akun login untuk karyawan Pusat. Role Administrator hanya bisa diberikan oleh Administrator.
+// Membuat akun login untuk karyawan Pusat. Role Asisten Direktur hanya bisa diberikan oleh Asisten Direktur.
 export default function AkunModal({ karyawan, onClose, onSaved }) {
   const { user } = useAuth()
   const [roles, setRoles] = useState([])
@@ -19,7 +19,7 @@ export default function AkunModal({ karyawan, onClose, onSaved }) {
       .master('roles')
       .then((d) => {
         if (!alive) return
-        const list = d.rows.filter((r) => r.kode !== 'ADMIN' || user.kelola)
+        const list = d.rows.filter((r) => r.kode !== 'ASDIR' || user.kelola)
         setRoles(list)
       })
       .catch((e) => alive && setError(e.message))

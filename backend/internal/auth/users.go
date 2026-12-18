@@ -47,7 +47,7 @@ func (e InputError) Error() string { return string(e) }
 var (
 	ErrUserExists   = errors.New("Username sudah dipakai")
 	ErrUserNotFound = errors.New("User tidak ditemukan")
-	ErrLastAdmin    = errors.New("Harus tetap ada minimal satu user dengan role Administrator")
+	ErrLastAdmin    = errors.New("Harus tetap ada minimal satu user dengan role Asisten Direktur")
 	ErrBadLogin     = errors.New("Username atau kata sandi salah")
 )
 

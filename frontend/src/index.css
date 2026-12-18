@@ -247,6 +247,8 @@ th.num button { justify-content: flex-end; }
 .pill.ok { background: var(--green-light); color: var(--green-darker); }
 .pill.off { background: #eef0f2; color: var(--muted); }
 .pill.warn { background: #fff3d6; color: var(--warn-text); }
+.pill.bad { background: var(--danger-light); color: var(--danger); }
+.pill.hijau { background: #dcf5e4; color: #166534; }
 .pager { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 10px 16px;
   border-top: 1px solid var(--border); font-size: .85rem; font-variant-numeric: tabular-nums; }
 
@@ -256,7 +258,7 @@ th.num button { justify-content: flex-end; }
 .btn-add { margin-bottom: 12px; }
 .row-actions { display: flex; gap: 6px; justify-content: flex-end; }
 .actions-col { text-align: right; width: 1%; }
-td.wrap { white-space: normal; min-width: 220px; overflow-wrap: anywhere; }
+td.wrap { white-space: normal; min-width: 220px; overflow-wrap: break-word; }
 
 /* Modal */
 .modal-backdrop { position: fixed; inset: 0; background: rgba(16, 24, 40, .45); display: grid; place-items: center;
@@ -317,6 +319,17 @@ td.wrap { white-space: normal; min-width: 220px; overflow-wrap: anywhere; }
 @media (max-width: 480px) { .detail-section dl { grid-template-columns: minmax(0, 1fr); } }
 .detail-section dt { color: var(--muted); font-size: .8rem; }
 .detail-section dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+/* Modal Lihat gaji (SDM > Data Total Gaji): tiap baris label kiri, nilai kanan, sejajar. */
+.gaji-lihat { display: grid; gap: 16px; }
+.gaji-lihat h4 { margin: 0 0 2px; color: var(--green-dark); font-size: .82rem; text-transform: uppercase;
+  letter-spacing: .04em; }
+.gaji-lihat dl { margin: 0; }
+.gaji-baris { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 16px;
+  padding: 7px 0; border-bottom: 1px solid var(--border); }
+.gaji-lihat dt { color: var(--muted); font-size: .9rem; min-width: 0; overflow-wrap: anywhere; }
+.gaji-lihat dd { margin: 0; font-weight: 500; min-width: 0; display: flex; justify-content: flex-end; text-align: right;
+  overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.gaji-baris.gaji-total dt, .gaji-baris.gaji-total dd { color: var(--text); font-weight: 700; }
 .full { grid-column: 1 / -1; }
 .produk-picker { display: flex; flex-direction: column; gap: 8px; }
 .produk-row { display: grid; grid-template-columns: 130px 1fr; align-items: center; gap: 12px; padding: 10px 12px;
@@ -421,12 +434,14 @@ td.num .acct { width: 100%; }
 .produk-baris { display: grid; grid-template-columns: 90px 90px 70px; gap: 12px; }
 .cetak-sheet { display: none; }
 @media print {
-  @page { size: A4; margin: 12mm; }
-  html, body { background: #fff !important; height: auto !important; min-height: 0 !important; overflow: visible !important; }
-  body > *:not(.cetak-sheet) { display: none !important; }
-  body * { visibility: hidden !important; }
-  .cetak-sheet, .cetak-sheet * { visibility: visible !important; }
+  /* PDF simulasi (.cetak-sheet): aturan ini hanya berlaku saat lembar simulasi ada di halaman. */
+  @page pdf-simulasi { size: A4; margin: 12mm; }
+  html:has(body > .cetak-sheet), body:has(> .cetak-sheet) { background: #fff !important; height: auto !important; min-height: 0 !important; overflow: visible !important; }
+  body:has(> .cetak-sheet) > *:not(.cetak-sheet) { display: none !important; }
+  body:has(> .cetak-sheet) * { visibility: hidden !important; }
+  body:has(> .cetak-sheet) .cetak-sheet, body:has(> .cetak-sheet) .cetak-sheet * { visibility: visible !important; }
   .cetak-sheet {
+    page: pdf-simulasi;
     display: block; position: absolute; left: 0; top: 0; width: 100%; height: auto;
     color: #000; background: #fff; font-size: 9pt; line-height: 1.25; page-break-after: avoid;
   }
@@ -504,10 +519,11 @@ td.num .acct { width: 100%; }
 /* Label QR untuk dicetak dan ditempel di barang. Di layar disembunyikan. */
 .cetak-qr-sheet { display: none; }
 @media print {
-  @page { size: A4; margin: 10mm; }
-  /* Selector dibuat lebih spesifik agar mengalahkan aturan cetak lembar simulasi. */
-  html body > *:not(.cetak-qr-sheet) { display: none !important; }
+  /* PDF QR (.cetak-qr-sheet): aturan ini hanya berlaku saat lembar QR ada di halaman. */
+  @page pdf-qr { size: A4; margin: 10mm; }
+  body:has(> .cetak-qr-sheet) > *:not(.cetak-qr-sheet) { display: none !important; }
   html body > .cetak-qr-sheet {
+    page: pdf-qr;
     display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 6mm;
     position: absolute; left: 0; top: 0; width: 100%; background: #fff; color: #000;
   }
@@ -591,6 +607,7 @@ td.num .acct { width: 100%; }
 .slip-catatan div { font-weight: 600; color: var(--text); }
 .slip-ttd { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 28px; font-size: .8rem; color: var(--muted); }
 .slip-ttd-garis { height: 48px; border-bottom: 1px solid var(--logo-navy); margin-bottom: 4px; }
+/* PDF gaji (slip): hanya warna cetak. Slip dicetak di jendela terpisah dengan aturannya sendiri. */
 @media print {
   .slip-bersih, .slip-total td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
@@ -598,6 +615,10 @@ td.num .acct { width: 100%; }
 .slip-layar th, .slip-layar td { white-space: normal; }
 .slip-dua-kolom > * { min-width: 0; }
 .slip-identitas dt { width: 110px; flex-shrink: 0; }
+
+/* Daftar izin kelola per user: satu pilihan per baris, rata kiri */
+.izin-daftar { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0; padding: 12px 14px; border: 1px solid var(--border, #d6dbe3); border-radius: var(--radius-sm, 6px); text-align: left; }
+.izin-item { display: flex; align-items: center; gap: 8px; text-align: left; }
 
 /* Halaman login: warna navy dan emas dari logo perusahaan */
 .login-card { border-top: 4px solid var(--logo-gold); }
@@ -615,13 +636,31 @@ td.num .acct { width: 100%; }
 .akses-menu > ul > li::before { content: ""; position: absolute; left: -14px; top: 50%; width: 12px; border-top: 1px solid var(--border); }
 .akses-item { display: inline-flex; align-items: center; gap: 8px; padding: 3px 0; font-size: .92rem; }
 .akses-item input { width: 16px; height: 16px; accent-color: #1f6fb5; margin: 0; }
+/* Pohon karyawan di dalam form (Pengajuan Lembur): sebaris, rata kiri, dan tidak ikut aturan .form-grid */
+.form-grid .akses-tree { text-align: left; padding: 4px 0; }
+.form-grid .akses-item { display: flex; flex-direction: row; align-items: center; gap: 8px; font-weight: 400; font-size: .92rem; min-height: 0; }
+.form-grid .akses-item input { min-height: 0; padding: 0; width: 16px; height: 16px; margin: 0; flex: 0 0 auto; }
+.form-grid .akses-menu > summary .akses-item { font-weight: 600; }
+.form-grid .akses-menu > summary .akses-item .muted { font-weight: 400; }
+.form-grid .akses-menu > ul > li { padding: 1px 0; }
+/* Pohon pilihan karyawan (Pengajuan Lembur): panah buka-tutup, garis penghubung, dan baris rapat */
+.pohon-karyawan, .pohon-anak { list-style: none; margin: 0; padding: 0; }
+.pohon-anak { margin: 0 0 4px 11px; padding-left: 14px; border-left: 1px solid var(--border); }
+.pohon-simpul, .pohon-daun { padding: 1px 0; }
+.pohon-baris { display: flex; align-items: center; gap: 4px; text-align: left; }
+.pohon-panah { flex: 0 0 22px; width: 22px; height: 22px; min-height: 0; padding: 0; border: 0; background: none;
+  color: var(--muted); cursor: pointer; font-size: 12px; line-height: 1; }
+.pohon-panah:hover { color: var(--text); }
+.pohon-panah-kosong { flex: 0 0 22px; width: 22px; }
 
 /* Akses menu: tombol simpan */
 .akses-simpan { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; margin-top: 12px; }
 
-/* Tabel daftar: lebar kolom tetap, supaya posisi kolom tidak bergeser saat pindah halaman. */
-table.tabel-stabil { table-layout: fixed; }
-table.tabel-stabil td { white-space: normal; overflow-wrap: anywhere; }
+/* Semua tabel: lebar kolom mengikuti isi dan tidak pernah lebih kecil dari 600px. Teks dipotong per kata,
+   bukan per huruf. Di layar sempit tabel digulir horizontal di dalam .table-wrap. */
+.table-wrap > table { min-width: 600px; }
+table.tabel-stabil { table-layout: auto; }
+table.tabel-stabil td { white-space: normal; overflow-wrap: break-word; }
 table.tabel-stabil td.num, table.tabel-stabil td.rupiah { white-space: nowrap; }
 table.tabel-stabil th.nomor { width: 56px; }
 table.tabel-stabil th.kolom-rupiah { width: 180px; }
@@ -629,11 +668,25 @@ table.tabel-stabil th.kolom-tanggal { width: 150px; }
 table.tabel-stabil td.kolom-tanggal { white-space: nowrap; }
 table.tabel-stabil th.actions-col, table.tabel-stabil td.actions-col { width: 200px; white-space: nowrap; }
 
-/* SDM › Gaji: NIP dan status kerja diberi lebar tetap, nama mengisi sisa ruang.
-   Kolom Aksi lebih lebar agar tiga tombol (Lihat, Slip Gaji, Ubah) tidak keluar dari sel. */
-table.tabel-gaji th:nth-child(2) { width: 170px; }
-table.tabel-gaji th:nth-child(4) { width: 150px; }
-table.tabel-gaji th.actions-col { width: 250px; }
+/* Daftar Bank: kolom punya lebar minimum dan judul kolom boleh turun baris. Di layar kecil tabel digulir
+   horizontal di dalam .table-wrap, bukan kolomnya saling menimpa. */
+table.tabel-bank.tabel-stabil { table-layout: auto; min-width: 960px; }
+table.tabel-bank th { white-space: normal; vertical-align: bottom; line-height: 1.3; }
+table.tabel-bank td.kolom-rupiah, table.tabel-bank td.num { white-space: nowrap; }
+table.tabel-bank td.wrap { min-width: 340px; }
+table.tabel-bank .produk-baris { grid-template-columns: minmax(96px, 1fr) minmax(84px, auto) minmax(72px, auto); white-space: nowrap; }
+
+/* SDM › Slip Gaji: Daftar Periode dan Total Gaji Karyawan memakai pola yang sama dengan Daftar Bank.
+   Lebar kolom mengikuti isi (table-layout auto), kode, nama, nomor rekening, dan angka tidak dipotong
+   per huruf, lalu tabel digulir horizontal di .table-wrap bila layar sempit. Kolom Aksi tetap lebar. */
+table.tabel-periode.tabel-stabil,
+table.tabel-gaji.tabel-stabil { table-layout: auto; }
+table.tabel-periode.tabel-stabil { min-width: 560px; }
+table.tabel-gaji.tabel-stabil { min-width: 1000px; }
+table.tabel-periode td, table.tabel-gaji td { white-space: nowrap; overflow-wrap: normal; }
+table.tabel-periode th, table.tabel-gaji th { white-space: normal; vertical-align: bottom; line-height: 1.3; }
+table.tabel-gaji th.actions-col, table.tabel-gaji td.actions-col { width: 250px; white-space: nowrap; }
+table.tabel-periode th.actions-col, table.tabel-periode td.actions-col { width: 200px; white-space: nowrap; }
 
 /* ---- Dashboard SDM (digabung dari pages/DashboardSdmPage.css) ---- */
 /* Dashboard SDM. Memakai token dari index.css :root; tanpa warna hex baru. */
@@ -757,3 +810,16 @@ table.tabel-gaji th.actions-col { width: 250px; }
 /* Form Pengajuan Pinjaman: alamat (textarea) memanjang satu baris penuh. */
 .form-section.cols label.penuh { grid-column: 1 / -1; }
 .form-section textarea { padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius); resize: vertical; min-height: 60px; font: inherit; }
+
+/* Form Pengajuan: judul tabel hasil simulasi (hanya baca). */
+.hasil-judul { font-weight: 700; color: var(--green-dark); margin-bottom: 8px; }
+
+/* Tabel hasil simulasi: dua tabel berdampingan (kiri informasi, kanan rincian biaya). */
+.hasil-dua-kolom { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start; }
+
+/* Form Pengajuan: Terima Bersih dan Angsuran berdampingan. */
+.terima-dua { gap: 24px; }
+.terima-dua > div { display: flex; align-items: baseline; gap: 12px; white-space: nowrap; }
+.terima-dua > div:last-child { justify-content: flex-end; }
+.terima-dua .acct { min-width: 0; gap: 8px; justify-content: flex-start; }
+.terima-dua strong { font-size: 1.5rem; }

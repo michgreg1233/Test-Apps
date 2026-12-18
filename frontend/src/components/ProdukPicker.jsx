@@ -1,4 +1,5 @@
 import { PRODUK_USIA } from '../tables'
+import RupiahInput from './RupiahInput'
 
 // Checklist produk bank. Produk yang dicentang menampilkan isian batas usia
 // (diisi otomatis dari batas awal, bisa diubah) dan maksimum tenor.
@@ -46,15 +47,24 @@ export default function ProdukPicker({ value, onChange }) {
                       {req && <span className="req"> *</span>}
                     </span>
                     <span className="with-unit">
-                      <input
-                        id={`f-${name}-${key}`}
-                        type="number"
-                        min="0"
-                        step={unit === 'bulan' || unit === 'tahun' ? '1' : 'any'}
-                        required={req}
-                        value={p[key]}
-                        onChange={(e) => set(name, key, e.target.value)}
-                      />
+                      {key === 'maks_plafon' ? (
+                        <RupiahInput
+                          id={`f-${name}-${key}`}
+                          required={req}
+                          value={p[key]}
+                          onChange={(v) => set(name, key, v)}
+                        />
+                      ) : (
+                        <input
+                          id={`f-${name}-${key}`}
+                          type="number"
+                          min="0"
+                          step={unit === 'bulan' || unit === 'tahun' ? '1' : 'any'}
+                          required={req}
+                          value={p[key]}
+                          onChange={(e) => set(name, key, e.target.value)}
+                        />
+                      )}
                       <span className="unit">{unit}</span>
                     </span>
                   </label>

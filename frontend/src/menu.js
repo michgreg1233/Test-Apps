@@ -45,6 +45,7 @@ export const MENU = [
       { key: 'sarana-prasarana', label: 'Sarana Prasarana', page: 'sarana' },
       { key: 'pengajuan-cuti-izin-sakit', label: 'Pengajuan Cuti-Izin-Sakit', page: 'sdm-izin' },
       { key: 'perjalanan-dinas', label: 'Pengajuan Perjalanan Dinas', page: 'sdm-perjadin' },
+      { key: 'pengajuan-lembur', label: 'Pengajuan Lembur', page: 'sdm-lembur' },
       { key: 'gaji', label: 'Gaji Karyawan', page: 'sdm-gaji' },
       { key: 'periode-gaji', label: 'Periode Gaji', page: 'sdm-periode-gaji' },
       { key: 'slip-saya', label: 'Slip Gaji Saya', page: 'slip-saya' },

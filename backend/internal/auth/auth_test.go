@@ -103,7 +103,7 @@ func TestAccess(t *testing.T) {
 		role, sub, path string
 		want            bool
 	}{
-		{"ADMIN", "", "sdm/absensi", true},
+		{"ASDIR", "", "sdm/absensi", true},
 		{"KEUANGAN", "", "keuangan/jurnal-umum", true},
 		{"KEUANGAN", "", "dashboard/dashboard-keuangan", true},
 		{"KEUANGAN", "", "profile/profil-saya", true},
@@ -116,9 +116,9 @@ func TestAccess(t *testing.T) {
 		{"KEUANGAN", "KARYAWAN", "profile/daftar-user", false},
 		{"MANAJER_SDM", "", "sdm/data-karyawan", true},
 		{"ADMIN_SDM", "", "profile/daftar-user", false},
-		{"ADMIN", "", "sdm/gaji", true},
-		// Sarana Prasarana: hanya Manajer SDM, Admin SDM, Admin Sarana Prasarana (dan Administrator).
-		{"ADMIN", "", "sdm/sarana-prasarana", true},
+		{"ASDIR", "", "sdm/gaji", true},
+		// Sarana Prasarana: hanya Manajer SDM, Admin SDM, Admin Sarana Prasarana (dan Asisten Direktur).
+		{"ASDIR", "", "sdm/sarana-prasarana", true},
 		{"ADMIN_SDM", "", "sdm/sarana-prasarana", true},
 		{"MANAJER_SDM", "", "sdm/sarana-prasarana", true},
 		{"ADMIN_SARANA_PRASARANA", "", "sdm/sarana-prasarana", true},
@@ -290,7 +290,7 @@ func TestSubRoleKaryawan(t *testing.T) {
 
 // Kelola sarana prasarana: hanya Admin, Admin SDM, Manajer SDM, dan Admin Sarana Prasarana.
 func TestKelolaSarana(t *testing.T) {
-	for _, role := range []string{"ADMIN", "ADMIN_SDM", "MANAJER_SDM", "ADMIN_SARANA_PRASARANA"} {
+	for _, role := range []string{"ASDIR", "ADMIN_SDM", "MANAJER_SDM", "ADMIN_SARANA_PRASARANA"} {
 		if !CanManageEntity(User{Role: role}, "sarana") {
 			t.Errorf("%s harus bisa mengelola sarana", role)
 		}

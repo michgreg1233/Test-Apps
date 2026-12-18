@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../AuthContext'
 import AkunModal from '../components/AkunModal'
@@ -9,7 +10,6 @@ import DetailModal from '../components/DetailModal'
 import Modal from '../components/Modal'
 import RecordForm from '../components/RecordForm'
 import { FORMS, TABLES } from '../tables'
-
 // Akun login hanya untuk karyawan Pusat yang aktif dan belum punya akun.
 const bisaBuatAkun = (row) => !row.username && row.penempatan === 'Pusat' && row.status === 'Aktif'
 
@@ -22,6 +22,10 @@ export default function TablePage({ menu, sub }) {
   const [akunFor, setAkunFor] = useState(null) // karyawan yang dibuatkan akun
   const [flash, setFlash] = useState('')
   const [aksesRole, setAksesRole] = useState(null) // role yang aksesnya sedang dilihat
+  const [aksesUser, setAksesUser] = useState(null) // { ...data akses user dari server, error } saat modal Akses menu user dibuka
+  const [izinUser, setIzinUser] = useState(null) // user yang izin kelolanya sedang diatur
+  const [izinPilih, setIzinPilih] = useState([])
+  const [izinErr, setIzinErr] = useState('')
 
   const form = FORMS[sub.table]
 
@@ -55,12 +59,22 @@ export default function TablePage({ menu, sub }) {
   const idOf = (row) => row[form.idKey]
 
   const lihatAkses = sub.table === 'roles' || sub.table === 'sub-roles' // Daftar Role/Sub-Role: tombol Akses menu di tiap baris
+  const lihatAksesUser = sub.table === 'users' // Daftar User: tombol Izin di tiap baris
   const actions =
-    canManage || form?.detail || lihatAkses
+    canManage || form?.detail || lihatAkses || lihatAksesUser || sub.table === 'pengajuan'
       ? (row) => (
         <div className="row-actions">
+          {sub.table === 'pengajuan' && (
+            <Link className="btn-small" to={`/${menu.key}/form-pengajuan?kode=${encodeURIComponent(row.kode)}`}>Lengkapi</Link>
+          )}
           {lihatAkses && (
             <button type="button" className="btn-small" onClick={() => setAksesRole(row)}>Akses menu</button>
+          )}
+          {lihatAksesUser && (
+            <button type="button" className="btn-small" onClick={() => bukaAksesUser(row)}>Akses menu</button>
+          )}
+          {lihatAksesUser && (
+            <button type="button" className="btn-small" onClick={() => bukaIzinUser(row)}>Izin</button>
           )}
           {form?.detail && (
             <button type="button" className="btn-small" onClick={() => setViewing(row)}>Detail</button>
@@ -77,6 +91,30 @@ export default function TablePage({ menu, sub }) {
         </div>
       )
     : null
+
+  // Buka Akses menu user: ambil hak akses menu efektifnya dari server.
+  async function bukaAksesUser(row) {
+    try {
+      const d = await api.getUserAkses(row.username)
+      setAksesUser(d)
+    } catch (e) {
+      setAksesUser({ username: row.username, nama: row.nama, role_nama: row.role_nama, role: row.role, akses: [], diubah: false, error: e.message })
+    }
+  }
+
+  // Buka Izin user: ambil izin kelola efektifnya dari server.
+  async function bukaIzinUser(row) {
+    setIzinErr('')
+    try {
+      const d = await api.getUserIzin(row.username)
+      setIzinUser(d)
+      setIzinPilih(d.izin || [])
+    } catch (e) {
+      setIzinErr(e.message)
+      setIzinUser({ username: row.username, nama: row.nama, role_nama: row.role_nama, role: row.role, izin: [], pilihan: [], diubah: false, gagalMuat: true })
+      setIzinPilih([])
+    }
+  }
 
   return (
     <section>
@@ -105,7 +143,7 @@ export default function TablePage({ menu, sub }) {
       {state.loading ? (
         <div className="card empty" role="status">Memuat data…</div>
       ) : (
-        !state.error && <DataTable key={sub.table} columns={TABLES[sub.table]} rows={state.rows} actions={actions} filterKolom={sub.table === 'roles' || sub.table === 'sub-roles' ? [] : undefined} perHalaman={sub.table === 'area-pelayanan' || sub.table === 'unit-pelayanan' ? 15 : 10} />
+        !state.error && <DataTable key={sub.table} columns={TABLES[sub.table]} rows={state.rows} actions={actions} className={sub.table === 'bank' ? 'tabel-bank' : ''} filterKolom={sub.table === 'roles' || sub.table === 'sub-roles' ? [] : undefined} perHalaman={sub.table === 'area-pelayanan' || sub.table === 'unit-pelayanan' || sub.table === 'karyawan' ? 15 : 10} />
       )}
 
       {editing && (
@@ -133,11 +171,115 @@ export default function TablePage({ menu, sub }) {
         />
       )}
       {viewing && <DetailModal form={form} row={viewing} onClose={() => setViewing(null)} />}
+      {aksesUser && (
+        <Modal title={`Akses menu: ${aksesUser.nama} (${aksesUser.username})`} onClose={() => setAksesUser(null)} wide>
+          <p className="muted">
+            Role {aksesUser.role_nama}. {aksesUser.diubah ? 'Akses user ini diatur khusus.' : 'Mengikuti akses role.'}
+          </p>
+          {aksesUser.error && <div className="alert" role="alert">{aksesUser.error}</div>}
+          {!aksesUser.error && (
+            <>
+              <AksesTree
+                key={aksesUser.username + (aksesUser.diubah ? '-khusus' : '')}
+                akses={aksesUser.akses}
+                editable={Boolean(user?.kelola) && aksesUser.role !== 'ASDIR'}
+                onSave={async (akses) => {
+                  await api.setUserAkses(aksesUser.username, akses)
+                  setFlash(`Akses menu ${aksesUser.username} berhasil disimpan.`)
+                  setAksesUser(null)
+                  load()
+                }}
+              />
+              {user?.kelola && aksesUser.role !== 'ASDIR' && aksesUser.diubah && (
+                <div className="row-actions">
+                  <button
+                    type="button"
+                    className="btn-outline"
+                    onClick={async () => {
+                      await api.resetUserAkses(aksesUser.username)
+                      setFlash(`Akses menu ${aksesUser.username} dikembalikan ke akses role.`)
+                      setAksesUser(null)
+                      load()
+                    }}
+                  >
+                    Kembalikan ke akses role
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </Modal>
+      )}
+      {izinUser && (
+        <Modal title={`Izin: ${izinUser.nama} (${izinUser.username})`} onClose={() => { setIzinUser(null); setIzinErr('') }} wide>
+          <p className="muted">
+            Role {izinUser.role_nama}. {izinUser.diubah ? 'Izin user ini diatur khusus.' : 'Mengikuti izin role.'}
+          </p>
+          {izinErr && <div className="alert" role="alert">{izinErr}</div>}
+          {!izinUser.gagalMuat && (
+            <>
+              <fieldset className="izin-daftar">
+                {(izinUser.pilihan || []).map((p) => (
+                  <label key={p.kode} className="izin-item">
+                    <input
+                      type="checkbox"
+                      checked={izinPilih.includes(p.kode)}
+                      disabled={!user?.kelola || izinUser.role === 'ASDIR'}
+                      onChange={(e) =>
+                        setIzinPilih((cur) => (e.target.checked ? [...cur, p.kode] : cur.filter((k) => k !== p.kode)))
+                      }
+                    />{' '}
+                    {p.label}
+                  </label>
+                ))}
+              </fieldset>
+              {user?.kelola && izinUser.role !== 'ASDIR' && (
+                <div className="row-actions">
+                  <button
+                    type="button"
+                    className="btn-small"
+                    onClick={async () => {
+                      try {
+                        await api.setUserIzin(izinUser.username, izinPilih)
+                        setFlash(`Izin ${izinUser.username} berhasil disimpan.`)
+                        setIzinUser(null)
+                        load()
+                      } catch (e) {
+                        setIzinErr(e.message)
+                      }
+                    }}
+                  >
+                    Simpan izin
+                  </button>
+                  {izinUser.diubah && (
+                    <button
+                      type="button"
+                      className="btn-small"
+                      onClick={async () => {
+                        try {
+                          await api.resetUserIzin(izinUser.username)
+                          setFlash(`Izin ${izinUser.username} dikembalikan ke izin role.`)
+                          setIzinUser(null)
+                          load()
+                        } catch (e) {
+                          setIzinErr(e.message)
+                        }
+                      }}
+                    >
+                      Kembalikan ke izin role
+                    </button>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </Modal>
+      )}
       {aksesRole && (
         <Modal title={`Akses menu: ${aksesRole.nama}`} onClose={() => setAksesRole(null)} wide>
           <AksesTree
             akses={aksesRole.akses}
-            editable={Boolean(user?.kelola) && aksesRole.kode !== 'ADMIN'}
+            editable={Boolean(user?.kelola) && aksesRole.kode !== 'ASDIR'}
             onSave={async (akses) => {
               await api.setRoleAkses(aksesRole.kode, akses)
               setFlash(`Hak akses ${aksesRole.nama} berhasil diubah.`)

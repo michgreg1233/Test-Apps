@@ -3,11 +3,10 @@ import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import RupiahInput from '../components/RupiahInput'
-import Rupiah from '../components/Rupiah'
+import HasilTabel from '../components/HasilTabel'
 import CetakSimulasi from '../components/CetakSimulasi'
 import InputTanggal from '../components/InputTanggal'
 import { formatRupiah } from '../format.jsx'
-import { useAuth } from '../AuthContext'
 
 // Tenor rekomendasi per produk: bulan dari tanggal input ke tanggal usia lunas produk,
 // dibatasi maks tenor produk. 0 bila usia masuk belum terpenuhi. Sama dengan TenorRekomendasi di server.
@@ -80,8 +79,6 @@ export default function SimulasiPage({ menu, sub }) {
   const [error, setError] = useState('')
   // Pesan penolakan server dari hitung otomatis, ditampilkan merah di bawah form.
   const [salahIsian, setSalahIsian] = useState('')
-  const { user } = useAuth()
-  const [ajuan, setAjuan] = useState({ busy: false, pesan: '', galat: false })
   const reqId = useRef(0)
   const navigate = useNavigate()
 
@@ -139,51 +136,69 @@ export default function SimulasiPage({ menu, sub }) {
   }
 
   // Dialog cetak browser dipakai sebagai "Simpan sebagai PDF". Nama file diambil dari judul dokumen.
-  // Simpan hasil simulasi sebagai pengajuan (menu Daftar Pengajuan).
-  const ajukan = async () => {
+  // Ajukan hanya membawa hasil simulasi ke Form Pengajuan lewat memori halaman. Tidak ada yang disimpan ke server;
+  // pengajuan baru dibuat saat form di-Submit.
+  const ajukan = () => {
     if (!tampil) return
     const digit = (v) => String(v ?? '').replace(/\./g, '')
     const isian = tampil.isian
-    setAjuan({ busy: true, pesan: '', galat: false })
-    try {
-      const row = await api.create('pengajuan', {
-        nopen: isian.nopen,
-        nama_pensiunan: isian.nama_pensiunan,
-        tanggal_input: isian.tanggal_input,
-        tanggal_lahir: isian.tanggal_lahir,
-        jenis_pinjaman: isian.jenis_pinjaman,
-        jenis_pensiunan: isian.jenis_pensiunan,
-        kelompok_pensiun: isian.kelompok_pensiun,
-        status_pembiayaan: isian.status_pembiayaan,
-        bank: tampil.bank?.nama_bank ?? '',
-        produk_dipakai: tampil.produk_dipakai?.produk ?? '',
-        tenor: String(isian.tenor),
-        plafon: digit(isian.plafon),
-        angsuran: String(Math.round(tampil.angsuran)),
-        total_potongan: String(Math.round(tampil.total_potongan)),
-        terima_bersih: String(Math.round(tampil.terima_bersih)),
-        dibuat_oleh: user?.nama || user?.username || '',
-        kantor_bayar: isian.kantor_bayar,
-        pembiayaan_sebelumnya: isian.pembiayaan_sebelumnya,
-      })
-      // Hasil simulasi pindah ke Form Pengajuan untuk dilengkapi tim cabang.
-      if (row?.kode) navigate(`/${menu.key}/form-pengajuan?kode=${encodeURIComponent(row.kode)}`)
-      else setAjuan({ busy: false, pesan: 'Pengajuan tersimpan. Lihat di Daftar Pengajuan.', galat: false })
-    } catch (err) {
-      setAjuan({ busy: false, pesan: err.message, galat: true })
+    const prefill = {
+      nopen: isian.nopen,
+      nama_pensiunan: isian.nama_pensiunan,
+      nama_ktp: isian.nama_pensiunan,
+      tanggal_input: isian.tanggal_input,
+      tanggal_lahir: isian.tanggal_lahir,
+      jenis_pinjaman: isian.jenis_pinjaman,
+      jenis_pensiunan: isian.jenis_pensiunan,
+      kelompok_pensiun: isian.kelompok_pensiun,
+      status_pembiayaan: isian.status_pembiayaan,
+      bank: tampil.bank?.nama_bank ?? '',
+      produk_dipakai: tampil.produk_dipakai?.produk ?? '',
+      tenor: String(isian.tenor),
+      plafon: digit(isian.plafon),
+      angsuran: String(Math.round(tampil.angsuran)),
+      total_potongan: String(Math.round(tampil.total_potongan)),
+      terima_bersih: String(Math.round(tampil.terima_bersih)),
+      kantor_bayar: isian.kantor_bayar,
+      pembiayaan_sebelumnya: isian.pembiayaan_sebelumnya,
+      juru_bayar_awal: isian.kantor_bayar_sebelum,
+      jenis_akad: 'Konven',
+      jenis_margin: 'Anuitas',
     }
+    navigate(`/${menu.key}/form-pengajuan`, { state: { snapshot: { hasil: tampil, prefill } } })
   }
 
   const eksporPdf = () => {
+    const sheet = document.querySelector('.cetak-sheet')
+    if (!sheet || !tampil) return
     const judul = `Simulasi ${tampil.isian.nopen || ''} ${tampil.isian.nama_pensiunan || ''}`.trim()
-    const awal = document.title
-    document.title = judul
-    const kembali = () => {
-      document.title = awal
-      window.removeEventListener('afterprint', kembali)
+    let css = ''
+    for (const lembar of document.styleSheets) {
+      let aturan
+      try { aturan = lembar.cssRules } catch { continue }
+      for (const r of aturan) {
+        if (r instanceof CSSStyleRule && /cetak-/.test(r.selectorText)) css += `${r.cssText}\n`
+      }
     }
-    window.addEventListener('afterprint', kembali)
-    window.print()
+    const frame = document.createElement('iframe')
+    frame.title = 'Cetak simulasi'
+    frame.setAttribute('aria-hidden', 'true')
+    frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:900px;height:1200px;border:0'
+    document.body.appendChild(frame)
+    const win = frame.contentWindow
+    const logo = `${window.location.origin}/logo-koperasi.jpg`
+    const isi = sheet.outerHTML.replace('src="/logo-koperasi.jpg"', `src="${logo}"`)
+    win.document.open()
+    win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${judul.replace(/[<&]/g, '')}</title><style>${css}</style><style>@page { size: A4; margin: 12mm; } html, body { margin: 0; padding: 0; background: #fff; } .cetak-sheet { display: block !important; position: static !important; visibility: visible !important; width: 100%; }</style></head><body>${isi}</body></html>`)
+    win.document.close()
+    win.addEventListener('afterprint', () => frame.remove())
+    const mulai = () => {
+      win.focus()
+      win.print()
+    }
+    // Beri waktu bagi logo dan gaya untuk termuat sebelum dialog cetak dibuka.
+    if (win.document.readyState === 'complete') setTimeout(mulai, 300)
+    else win.addEventListener('load', () => setTimeout(mulai, 300))
   }
 
   // Hasil sudah dihitung otomatis; submit (Enter) hanya mencegah muat ulang halaman.
@@ -291,13 +306,12 @@ export default function SimulasiPage({ menu, sub }) {
             opsi.bank.map((b) => ({ value: b.kode, label: `${b.nama_bank} | ${b.limit_bank ? formatRupiah(b.limit_bank) : 'Limit belum diisi'}` })),
             { required: true },
           )}
-          {select('kantor_bayar', 'Kantor Bayar', bank?.kantor_bayar || [], {
+          {text('pembiayaan_sebelumnya', 'Pembiayaan Sebelumnya')}
+          {select('kantor_bayar', 'Kantor Bayar Tujuan', bank?.kantor_bayar || [], {
             required: true,
             disabled: !bank,
             hint: bank ? (bank.kantor_bayar.length ? '' : 'Bank ini belum punya kantor bayar') : 'Pilih sumber dana dulu',
           })}
-          {text('kantor_bayar_sebelum', 'Kantor Bayar Sebelum')}
-          {text('pembiayaan_sebelumnya', 'Pembiayaan Sebelumnya')}
           {number('tenor', 'Tenor', 'bulan', {
             required: true,
             hint: rekomTenor.length > 0 ? `Rekomendasi: ${rekomTenor.map((r) => `${r.produk} ${r.tenor} bulan`).join(' · ')}` : null,
@@ -312,6 +326,7 @@ export default function SimulasiPage({ menu, sub }) {
           {number('extra_bop', 'Extra BOP', 'Rp')}
           {number('pelunasan_take_over', 'Pelunasan Take Over', 'Rp')}
           {select('potongan_dimuka', 'Potongan di Muka', ['0', '1', '2', '3', '4', '5'], { noEmpty: true })}
+          {text('kantor_bayar_sebelum', 'Kantor Bayar Sebelum')}
         </fieldset>
 
         {bank && (
@@ -341,7 +356,7 @@ export default function SimulasiPage({ menu, sub }) {
       </p>
       <div className="sim-preview">
         {tampil ? (
-          <HasilCard hasil={tampil} values={tampil.isian} bank={tampil.bank} onEkspor={eksporPdf} onAjukan={ajukan} ajuan={ajuan} />
+          <HasilCard hasil={tampil} onEkspor={eksporPdf} onAjukan={ajukan} />
         ) : (
           <div className="card empty">Isi form lalu klik Hitung Simulasi. Hasilnya tampil di sini.</div>
         )}
@@ -353,66 +368,20 @@ export default function SimulasiPage({ menu, sub }) {
 }
 
 
-const tglPanjang = (v) =>
-  new Date(`${v}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
-const usia = (u, hari) => `${u.tahun} Tahun ${u.bulan} Bulan${hari ? ` ${u.hari} Hari` : ''}`
-
 // Tampilan hasil mengikuti contoh "Informasi Pembiayaan" dari tim pusat.
-
-function HasilCard({ hasil, values, bank, onEkspor, onAjukan, ajuan }) {
-  const produk = hasil.produk_dipakai?.produk || 'Tidak ada'
-  const baris = (label, isi, cls = '') => (
-    <tr key={label} className={cls}>
-      <td>{label}</td>
-      <td className="sep">:</td>
-      <td>{isi}</td>
-    </tr>
-  )
-  const rp = (v) => <Rupiah value={v} />
+function HasilCard({ hasil, onEkspor, onAjukan }) {
   return (
     <div className="card sim-hasil">
       <div className="sim-hasil-aksi">
-        <button type="button" className="btn-primary" onClick={onAjukan} disabled={ajuan.busy}>{ajuan.busy ? 'Menyimpan…' : 'Ajukan'}</button>
+        <button type="button" className="btn-primary" onClick={onAjukan}>Ajukan</button>
         <button type="button" className="btn-outline" onClick={onEkspor}>Ekspor PDF</button>
       </div>
-      {ajuan.pesan && (
-        <div className={ajuan.galat ? 'alert' : 'success'} role={ajuan.galat ? 'alert' : 'status'}>{ajuan.pesan}</div>
-      )}
       {hasil.peringatan.length > 0 && (
         <div className="alert" role="alert">
           <ul>{hasil.peringatan.map((w) => <li key={w}>{w}</li>)}</ul>
         </div>
       )}
-      <table className="info-table">
-        <thead>
-          <tr><th colSpan={3}>INFORMASI PEMBIAYAAN</th></tr>
-        </thead>
-        <tbody>
-          {baris('Nama Pensiunan', `${values.nama_pensiunan} (Nopen ${values.nopen})`)}
-          {baris('Jenis Pinjaman', values.jenis_pinjaman)}
-          {baris('Tanggal Lahir', tglPanjang(values.tanggal_lahir))}
-          {baris('Usia', usia(hasil.usia, true))}
-          {baris('Tanggal Input', tglPanjang(values.tanggal_input))}
-          {baris('Sumber Dana', bank?.nama_bank ?? values.sumber_dana)}
-          {baris('Produk', produk)}
-          {baris('Usia Lunas', usia(hasil.usia_lunas))}
-          {baris('Tenor', `${values.tenor} Bulan`)}
-          {baris('Plafond', rp(values.plafon))}
-          {baris('Angsuran', rp(hasil.angsuran))}
-          {baris('Sisa Gaji', rp(hasil.sisa_gaji))}
-          <tr className="head"><td colSpan={3}>Rincian Biaya Potongan</td></tr>
-          {hasil.potongan.length === 0 && baris('Tidak ada biaya', rp(0))}
-          {hasil.potongan.map((p) => baris(p.nama, rp(p.jumlah)))}
-          {baris('Jumlah Biaya Potongan', rp(hasil.total_potongan), 'head')}
-          {baris(`Angsuran Dimuka`, rp(hasil.angsuran_dimuka))}
-          {baris('Extra BOP', rp(hasil.extra_bop))}
-          {baris('Pelunasan', rp(hasil.pelunasan))}
-        </tbody>
-      </table>
-      <div className="terima-bersih">
-        <span>Terima Bersih</span>
-        <strong>{formatRupiah(hasil.terima_bersih)}</strong>
-      </div>
+      <HasilTabel hasil={hasil} />
     </div>
   )
 }
