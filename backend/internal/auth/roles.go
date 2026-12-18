@@ -1,0 +1,241 @@
+package auth
+
+import "strings"
+
+// Role menentukan menu/submenu yang boleh dibuka dan apakah pemegangnya boleh
+// menambah/menghapus user dan data master.
+//
+// Akses ditulis sebagai "menu/submenu" sesuai kunci di frontend/src/menu.js:
+//   - "*"            semua menu
+//   - "keuangan/*"   semua submenu Keuangan
+//   - "profile/profil-saya"  satu submenu saja
+//
+// Role bertanda Tebakan masih usulan dan perlu dikonfirmasi tim pusat.
+type Role struct {
+	Kode      string   `json:"kode"`
+	Prefix    string   `json:"prefix"` // awalan kode user, mis. KEU → KEU-001
+	Nama      string   `json:"nama"`
+	Deskripsi string   `json:"deskripsi"`
+	Akses     []string `json:"akses"`
+	Kelola    bool     `json:"kelola"`
+	// KelolaData: data master yang boleh ditambah/diubah/dihapus role ini tanpa Kelola penuh
+	// (mis. "karyawan" untuk Admin SDM). Kelola = true berarti semua data master.
+	KelolaData []string `json:"kelola_data"`
+	Tebakan    bool     `json:"tebakan"`
+}
+
+const (
+	RoleAdmin = "ADMIN"
+	// SubRoleKaryawan: sub-role tambahan yang bisa dipasang ke user dengan role apa pun.
+	// Memberi akses absensi, pengajuan, perjalanan dinas, dan daftar master (baca saja).
+	SubRoleKaryawan = "KARYAWAN"
+	// Absensi: halaman SDM › Absensi. Semua role boleh membukanya karena setiap
+	// karyawan pusat yang punya akun wajib absen, apa pun role-nya.
+	Absensi = "sdm/absensi"
+	// Pengajuan cuti-izin-sakit dan perjalanan dinas: semua karyawan membuat pengajuan sendiri;
+	// Admin/Manajer SDM memutuskan. Gaji hanya untuk Admin SDM dan Manajer SDM.
+	PengajuanIzin   = "sdm/pengajuan-cuti-izin-sakit"
+	PerjalananDinas = "sdm/perjalanan-dinas"
+	Gaji            = "sdm/gaji"
+)
+
+// gabung menyatukan beberapa daftar akses.
+func gabung(parts ...[]string) []string {
+	var out []string
+	for _, p := range parts {
+		out = append(out, p...)
+	}
+	return out
+}
+
+// daftarMaster: daftar data pelayanan yang boleh dilihat semua karyawan (pusat maupun cabang).
+// Hanya lihat: menambah, mengubah, dan menghapus tetap dibatasi Kelola (lihat CanManageEntity).
+// Daftar User, Daftar Role, dan Data Karyawan tidak termasuk karena sensitif.
+var daftarMaster = []string{
+	"profile/daftar-bank", "profile/daftar-area-pelayanan", "profile/daftar-unit-pelayanan",
+	"profile/daftar-mitra", "profile/daftar-account-officer",
+}
+
+// sdmStaf: submenu SDM selain Gaji, untuk role yang memegang bagian SDM tanpa melihat gaji.
+var sdmStaf = gabung([]string{"sdm/data-karyawan", Absensi, PengajuanIzin, PerjalananDinas, "sdm/slip-saya"}, daftarMaster)
+
+// pengajuanKaryawan: menu yang dimiliki setiap karyawan, termasuk daftar master (baca saja).
+var pengajuanKaryawan = gabung([]string{Absensi, PengajuanIzin, PerjalananDinas, "sdm/slip-saya"}, daftarMaster)
+
+var roles = []Role{
+	{
+		Kode: RoleAdmin, Prefix: "ADM", Nama: "Administrator",
+		Deskripsi: "Akses penuh ke seluruh menu, termasuk menambah/mengubah/menghapus user dan data master",
+		Akses:     []string{"*"}, Kelola: true,
+	},
+	{
+		Kode: "MANAJER", Prefix: "MGR", Nama: "Manajer Pusat",
+		Deskripsi: "Melihat seluruh menu dan laporan, tanpa mengubah user dan data master",
+		Akses:     gabung([]string{"profile/profil-saya", "dashboard/*", "keuangan/*", "pembiayaan/*", "operasional/*"}, sdmStaf), Tebakan: true,
+	},
+	{
+		Kode: "KEUANGAN", Prefix: "KEU", Nama: "Staf Keuangan",
+		Deskripsi: "Profil sendiri, Dashboard Keuangan, dan seluruh menu Keuangan",
+		Akses:     gabung([]string{"profile/profil-saya", "dashboard/dashboard-keuangan", "keuangan/*"}, pengajuanKaryawan),
+	},
+	{
+		Kode: "SDM", Prefix: "SDM", Nama: "Staf SDM",
+		Deskripsi: "Profil sendiri, Dashboard SDM, dan seluruh menu SDM",
+		Akses:     gabung([]string{"profile/profil-saya", "dashboard/dashboard-sdm"}, sdmStaf), Tebakan: true,
+	},
+	{
+		Kode: "AO", Prefix: "AO", Nama: "Account Officer",
+		Deskripsi: "Profil sendiri, Dashboard Pembiayaan, dan seluruh menu Pembiayaan",
+		Akses:     gabung([]string{"profile/profil-saya", "dashboard/dashboard-pembiayaan", "pembiayaan/*"}, pengajuanKaryawan), Tebakan: true,
+	},
+	{
+		Kode: "OPERASIONAL", Prefix: "OPS", Nama: "Staf Operasional",
+		Deskripsi: "Profil sendiri, Dashboard Operasional, dan seluruh menu Operasional",
+		Akses:     gabung([]string{"profile/profil-saya", "dashboard/dashboard-operasional", "operasional/*"}, pengajuanKaryawan), Tebakan: true,
+	},
+	{
+		Kode: "ADMIN_SDM", Prefix: "ASD", Nama: "Admin SDM",
+		Deskripsi: "Profil sendiri, seluruh menu SDM, dan mengelola data karyawan serta sarana prasarana",
+		// daftar master: untuk memilih unit dan melihat data pelayanan (baca saja).
+		// Admin SDM dan Manajer SDM juga membuat akun login karyawan (Mich, 2026-12-15).
+		Akses: gabung([]string{"profile/profil-saya", "sdm/*"}, daftarMaster), KelolaData: []string{"karyawan", "sarana", "gaji"},
+	},
+	{
+		Kode: "ADMIN_BISNIS", Prefix: "ABS", Nama: "Admin Bisnis",
+		Deskripsi: "Profil sendiri dan seluruh menu Pelayanan (termasuk Simulasi Pinjaman)",
+		Akses:     gabung([]string{"profile/profil-saya", "pelayanan/*"}, pengajuanKaryawan), KelolaData: []string{"pengajuan"},
+	},
+	{
+		Kode: "MANAJER_SDM", Prefix: "MSD", Nama: "Manajer SDM",
+		Deskripsi: "Profil sendiri, Dashboard SDM, seluruh menu SDM, mengelola data dan akun karyawan serta sarana prasarana",
+		// Manajer SDM boleh membuka Slip Gaji dan Periode Gaji (keputusan Mich, 2026-12-17).
+		Akses:      gabung([]string{"profile/profil-saya", "dashboard/dashboard-sdm", "sdm/gaji", "sdm/periode-gaji", "sdm/sarana-prasarana"}, sdmStaf),
+		KelolaData: []string{"karyawan", "sarana", "gaji"}, Tebakan: true,
+	},
+	{
+		Kode: "ADMIN_SARANA_PRASARANA", Prefix: "ASP", Nama: "Admin Sarana Prasarana",
+		Deskripsi: "Profil sendiri, Sarana Prasarana (mengelola barang dan unit), serta absensi dan pengajuan karyawan",
+		// Sarana Prasarana hanya untuk role ini, Manajer SDM, Admin SDM, dan Administrator (keputusan Mich, 2026-12-17).
+		Akses:      gabung([]string{"profile/profil-saya", "sdm/sarana-prasarana"}, pengajuanKaryawan),
+		KelolaData: []string{"sarana"}, Tebakan: true,
+	},
+}
+
+// subRoles: sub-role tambahan. Akses efektif user = akses role utama + akses sub-role.
+var subRoles = []Role{
+	{
+		Kode: SubRoleKaryawan, Nama: "Karyawan",
+		Deskripsi: "Absensi (masuk/pulang dengan GPS dan foto), pengajuan cuti-izin-sakit, perjalanan dinas, dan daftar master (baca saja). Bisa ditambahkan ke role lain.",
+		Akses:     pengajuanKaryawan,
+	},
+}
+
+// SubRoles mengembalikan salinan daftar sub-role.
+func SubRoles() []Role {
+	out := make([]Role, len(subRoles))
+	for i, r := range subRoles {
+		out[i] = denganAkses(r)
+	}
+	return out
+}
+
+// SubRoleByKode mencari sub-role menurut kode.
+func SubRoleByKode(kode string) (Role, bool) {
+	kode = strings.ToUpper(strings.TrimSpace(kode))
+	for _, r := range subRoles {
+		if r.Kode == kode {
+			return denganAkses(r), true
+		}
+	}
+	return Role{}, false
+}
+
+// EfektifRole menggabungkan role utama dan sub-role user. Kelola dan KelolaData hanya dari role utama.
+func EfektifRole(u User) (Role, bool) {
+	r, ok := RoleByKode(u.Role)
+	if !ok {
+		return Role{}, false
+	}
+	if sub, ok := SubRoleByKode(u.SubRole); ok && u.SubRole != "" {
+		r.Akses = gabung(r.Akses, sub.Akses)
+	}
+	r.Akses = tanpaGaji(u.Role, r.Akses)
+	return r, true
+}
+
+// tanpaGaji: data gaji, periode gaji, dan gaji karyawan hanya untuk Admin, Admin SDM, dan Manajer SDM.
+// Berlaku juga untuk hak akses yang diubah lewat Daftar Role (role_akses), jadi aturan ini tidak bisa dilewati dari sana.
+// Wildcard "*" dan "sdm/*" pada role lain diganti daftar menu SDM staf (tanpa gaji).
+func tanpaGaji(role string, akses []string) []string {
+	if role == RoleAdmin || role == "ADMIN_SDM" || role == "MANAJER_SDM" {
+		return akses
+	}
+	out := make([]string, 0, len(akses))
+	for _, a := range akses {
+		switch a {
+		case "sdm/gaji", "sdm/periode-gaji":
+			continue
+		case "*", "sdm/*":
+			out = append(out, sdmStaf...)
+		default:
+			out = append(out, a)
+		}
+	}
+	return gabung(out)
+}
+
+// Roles mengembalikan salinan daftar role.
+func Roles() []Role {
+	out := make([]Role, len(roles))
+	for i, r := range roles {
+		out[i] = denganAkses(r)
+	}
+	return out
+}
+
+func RoleByKode(kode string) (Role, bool) {
+	kode = strings.ToUpper(strings.TrimSpace(kode))
+	for _, r := range roles {
+		if r.Kode == kode {
+			return denganAkses(r), true
+		}
+	}
+	return Role{}, false
+}
+
+// CanView memeriksa apakah user (role + sub-role) boleh membuka halaman "menu/submenu".
+func CanView(u User, path string) bool {
+	r, ok := EfektifRole(u)
+	if !ok {
+		return false
+	}
+	for _, a := range r.Akses {
+		if a == "*" || a == path || (strings.HasSuffix(a, "/*") && strings.HasPrefix(path, strings.TrimSuffix(a, "*"))) {
+			return true
+		}
+	}
+	return false
+}
+
+// CanManage memeriksa apakah role boleh menambah/mengubah/menghapus user dan semua data master.
+func CanManage(u User) bool {
+	r, ok := EfektifRole(u)
+	return ok && r.Kelola
+}
+
+// CanManageEntity memeriksa apakah role boleh mengubah data master tertentu (mis. "karyawan").
+func CanManageEntity(u User, entity string) bool {
+	r, ok := EfektifRole(u)
+	if !ok {
+		return false
+	}
+	if r.Kelola {
+		return true
+	}
+	for _, e := range r.KelolaData {
+		if e == entity {
+			return true
+		}
+	}
+	return false
+}

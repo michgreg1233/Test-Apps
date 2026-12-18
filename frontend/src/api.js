@@ -1,0 +1,109 @@
+async function request(path, options = {}) {
+  const res = await fetch(path, {
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    ...options,
+  })
+  if (res.status === 204) return null
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    const err = new Error(data.error || `Terjadi kesalahan (${res.status})`)
+    err.status = res.status
+    throw err
+  }
+  return data
+}
+
+const enc = encodeURIComponent
+
+export const api = {
+  login: (username, password) =>
+    request('/api/login', { method: 'POST', body: JSON.stringify({ username, password }) }),
+  logout: () => request('/api/logout', { method: 'POST' }),
+  me: () => request('/api/me'),
+  master: (entity) => request(`/api/master/${enc(entity)}`),
+
+  // Tambah / ubah / hapus. Entity "users" memakai /api/users, lainnya /api/master/{entity}.
+  create: (entity, data) =>
+    request(entity === 'users' ? '/api/users' : `/api/master/${enc(entity)}`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  setRoleAkses: (kode, akses) =>
+    request(`/api/roles/${enc(kode)}/akses`, { method: 'PUT', body: JSON.stringify({ akses }) }),
+  updateUser: (username, data) =>
+    request(`/api/users/${enc(username)}`, { method: 'PUT', body: JSON.stringify(data) }),
+  update: (entity, id, data) =>
+    request(`/api/master/${enc(entity)}/${enc(id)}`, { method: 'PUT', body: JSON.stringify(data) }),
+  simulasiBank: () => request('/api/simulasi/bank'),
+  // Profil saya (nama, kata sandi, foto).
+  updateProfil: (data) => request('/api/profile', { method: 'PUT', body: JSON.stringify(data) }),
+  setWarnaSidebar: (warna) =>
+    request('/api/profile/warna-sidebar', { method: 'PUT', body: JSON.stringify({ warna }) }),
+  getFoto: () => request('/api/profile/foto'),
+  setFoto: (foto) => request('/api/profile/foto', { method: 'PUT', body: JSON.stringify({ foto }) }),
+  hapusFoto: () => request('/api/profile/foto', { method: 'DELETE' }),
+  simulasiHitung: (data) => request('/api/simulasi/hitung', { method: 'POST', body: JSON.stringify(data) }),
+  // Akun login karyawan (Admin SDM / Manajer SDM).
+  buatAkun: (kode, data) =>
+    request(`/api/master/karyawan/${enc(kode)}/akun`, { method: 'POST', body: JSON.stringify(data) }),
+  // SDM › Absensi.
+  absensiHari: () => request('/api/absensi/hari-ini'),
+  absenKirim: (jenis, data) => request(`/api/absensi/${jenis}`, { method: 'POST', body: JSON.stringify(data) }),
+  absensiRekap: (dari, sampai) => request(`/api/absensi/rekap?dari=${enc(dari)}&sampai=${enc(sampai)}`),
+  absensiFoto: (karyawan, tanggal, jenis) =>
+    request(`/api/absensi/foto?karyawan=${enc(karyawan)}&tanggal=${enc(tanggal)}&jenis=${enc(jenis)}`),
+  absensiLokasi: () => request('/api/absensi/lokasi'),
+  tambahLokasi: (nama, lokasi) =>
+    request('/api/absensi/lokasi', { method: 'POST', body: JSON.stringify({ nama, lokasi }) }),
+  hapusLokasi: (kode) => request(`/api/absensi/lokasi/${enc(kode)}`, { method: 'DELETE' }),
+  // Kode IMS (Cek In) dan IPC (Cek Out) dari Admin SDM, disimpan per karyawan, tanggal, dan slot.
+  absensiKode: (dari, sampai) => request(`/api/absensi/kode?dari=${enc(dari)}&sampai=${enc(sampai)}`),
+  simpanKode: (data) => request('/api/absensi/kode', { method: 'POST', body: JSON.stringify(data) }),
+  hapusKode: (karyawan, tanggal, slot) =>
+    request(`/api/absensi/kode?karyawan=${enc(karyawan)}&tanggal=${enc(tanggal)}&slot=${enc(slot)}`, { method: 'DELETE' }),
+  // SDM › Sarana Prasarana: jenis barang, unit fisik, dan QR tiap unit.
+  saranaBarang: () => request('/api/sarana/barang'),
+  saranaSimpanBarang: (kode, data) =>
+    kode
+      ? request(`/api/sarana/barang/${enc(kode)}`, { method: 'PUT', body: JSON.stringify(data) })
+      : request('/api/sarana/barang', { method: 'POST', body: JSON.stringify(data) }),
+  saranaHapusBarang: (kode) => request(`/api/sarana/barang/${enc(kode)}`, { method: 'DELETE' }),
+  saranaUnit: (kode) => request(`/api/sarana/barang/${enc(kode)}/unit`),
+  saranaTambahUnit: (kode, lokasi) =>
+    request(`/api/sarana/barang/${enc(kode)}/unit`, { method: 'POST', body: JSON.stringify({ lokasi }) }),
+  saranaDetailUnit: (kode) => request(`/api/sarana/unit/${enc(kode)}`),
+  saranaUbahUnit: (kode, lokasi) =>
+    request(`/api/sarana/unit/${enc(kode)}`, { method: 'PUT', body: JSON.stringify({ lokasi }) }),
+  saranaHapusUnit: (kode) => request(`/api/sarana/unit/${enc(kode)}`, { method: 'DELETE' }),
+  saranaQrUrl: (kode) => `/api/sarana/unit/${enc(kode)}/qr`,
+  saranaFoto: (kode) => request(`/api/sarana/unit/${enc(kode)}/foto`),
+  saranaSimpanFoto: (kode, foto) =>
+    request(`/api/sarana/unit/${enc(kode)}/foto`, { method: 'PUT', body: JSON.stringify({ foto }) }),
+  saranaHapusFoto: (kode) => request(`/api/sarana/unit/${enc(kode)}/foto`, { method: 'DELETE' }),
+  // SDM: gaji, pengajuan cuti-izin-sakit, dan perjalanan dinas.
+  sdmGaji: () => request('/api/sdm/gaji'),
+  ubahGaji: (kode, data) => request(`/api/sdm/gaji/${enc(kode)}`, { method: 'PUT', body: JSON.stringify(data) }),
+  keterlambatanGaji: (kode, periode) => request(`/api/sdm/gaji/${enc(kode)}/keterlambatan?periode=${enc(periode)}`),
+  // SDM › Periode Gaji: gaji, bonus, lembur, potongan, dan gaji bersih per karyawan pada satu bulan.
+  periodeGaji: (periode) => request(`/api/sdm/periode-gaji?periode=${enc(periode)}`),
+  periodeMaster: () => request('/api/sdm/periode'),
+  buatPeriode: (bulan, tahun) => request('/api/sdm/periode', { method: 'POST', body: JSON.stringify({ bulan, tahun }) }),
+  submitPeriode: (periode) => request(`/api/sdm/periode/${enc(periode)}/submit`, { method: 'POST' }),
+  slipGaji: (periode) => request(`/api/sdm/slip?periode=${enc(periode)}`),
+  slipSaya: () => request('/api/slip/saya'),
+  ubahPeriodeGaji: (kode, periode, data) =>
+    request(`/api/sdm/periode-gaji/${enc(kode)}?periode=${enc(periode)}`, { method: 'PUT', body: JSON.stringify(data) }),
+  sdmIzin: () => request('/api/sdm/izin'),
+  buatIzin: (data) => request('/api/sdm/izin', { method: 'POST', body: JSON.stringify(data) }),
+  putusIzin: (kode, data) => request(`/api/sdm/izin/${enc(kode)}/keputusan`, { method: 'PUT', body: JSON.stringify(data) }),
+  sdmPerjadin: () => request('/api/sdm/perjadin'),
+  buatPerjadin: (data) => request('/api/sdm/perjadin', { method: 'POST', body: JSON.stringify(data) }),
+  putusPerjadin: (kode, data) => request(`/api/sdm/perjadin/${enc(kode)}/keputusan`, { method: 'PUT', body: JSON.stringify(data) }),
+  unggahBukti: (kode, data) => request(`/api/sdm/perjadin/${enc(kode)}/bukti`, { method: 'POST', body: JSON.stringify(data) }),
+  bukti: (kode, id) => request(`/api/sdm/perjadin/${enc(kode)}/bukti/${enc(id)}`),
+  remove: (entity, id) =>
+    request(entity === 'users' ? `/api/users/${enc(id)}` : `/api/master/${enc(entity)}/${enc(id)}`, {
+      method: 'DELETE',
+    }),
+}

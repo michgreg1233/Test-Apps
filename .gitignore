@@ -1,0 +1,42 @@
+# Environment variables / secrets
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Node.js
+node_modules/
+
+# Frontend build output
+frontend/dist/
+
+# Go compiled binaries
+backend/koperasi
+backend/koperasi.exe
+*.exe
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Development tools
+.agents/
+.claude/
+.obsidian/
+
+# Temporary build files
+scratch-build-*/
+
+# Database reset files
+reset/
+reset-database.ps1
+hapus-unit-contoh.ps1
+
+# Local development utilities
+link-skills.ps1
+skills-lock.json
+
+# Git backup
+riwayat-git.bundle

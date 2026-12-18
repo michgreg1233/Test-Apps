@@ -1,0 +1,390 @@
+-- Skema database Aplikasi Koperasi Cempaka (PostgreSQL).
+-- Dijalankan otomatis saat server mulai; aman dijalankan berulang kali.
+
+-- Nomor urut terakhir untuk kode otomatis (mis. user:KEU → 3 berarti KEU-003).
+CREATE TABLE IF NOT EXISTS kode_urut (
+    nama      TEXT PRIMARY KEY,
+    terakhir  INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS users (
+    username       TEXT PRIMARY KEY,
+    kode           TEXT NOT NULL UNIQUE,
+    nama           TEXT NOT NULL,
+    role           TEXT NOT NULL,
+    password_hash  TEXT NOT NULL,
+    dibuat         TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+-- Foto profil (data URL kecil, ditampilkan di sidebar). Kolom ditambah untuk database lama.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS foto TEXT;
+-- Warna sidebar pilihan tiap user (kode heks #rrggbb; kosong = warna bawaan). Database lama: kolom tema (versi awal) dihapus.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS warna_sidebar TEXT NOT NULL DEFAULT '';
+ALTER TABLE users DROP COLUMN IF EXISTS tema;
+-- Sub-role (mis. KARYAWAN): tambahan di samping role utama. Role Karyawan dulu dijadikan sub-role,
+-- jadi akun yang masih berrole KARYAWAN dipindah ke Staf SDM (role SDM).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS subrole TEXT NOT NULL DEFAULT '';
+UPDATE users SET role = 'SDM' WHERE role = 'KARYAWAN';
+
+-- Daftar Bank: satu baris = satu bank. Persentase dalam %, nominal dalam rupiah.
+CREATE TABLE IF NOT EXISTS bank (
+    kode                  TEXT PRIMARY KEY,
+    nama_bank             TEXT NOT NULL,
+    usia_lunas_bank       INTEGER,
+    rate_bank_reguler     NUMERIC(7,4),
+    rate_bank_platinum    NUMERIC(7,4),
+    rate_cbd_0            NUMERIC(7,4),
+    maks_plafon           BIGINT,
+    simpanan_koperasi     BIGINT,
+    admin                 NUMERIC(7,4),
+    provisi               NUMERIC(7,4),
+    provisi_asabri        NUMERIC(7,4),
+    keanggotaan_koperasi  BIGINT,
+    pembukaan_rekening    BIGINT,
+    tatalaksana           BIGINT,
+    asuransi              NUMERIC(7,4),
+    flagging              BIGINT,
+    admin_flagging        BIGINT,
+    mutasi                BIGINT,
+    bop                   NUMERIC(7,4),
+    deviasi_bop           NUMERIC(7,4),     -- tidak dipakai lagi (pindah ke Simulasi Pinjaman)
+    total_bop             NUMERIC(7,4),     -- tidak dipakai lagi (pindah ke Simulasi Pinjaman)
+    extra_bop             BIGINT,           -- tidak dipakai lagi (pindah ke Simulasi Pinjaman)
+    fee_pencairan         NUMERIC(7,4),
+    fee_korwil            BIGINT,
+    fee                   NUMERIC(7,4),
+    display               BIGINT,
+    kantor_bayar          TEXT[],           -- satu bank bisa beberapa: POS, MANTAP, BTN, BRI
+    limit_bank            BIGINT,
+    pemasaran             TEXT
+);
+
+-- Database lama: kantor_bayar dulu satu pilihan (TEXT), sekarang daftar (TEXT[]); tambah kolom limit.
+ALTER TABLE bank ADD COLUMN IF NOT EXISTS limit_bank BIGINT;
+ALTER TABLE bank ADD COLUMN IF NOT EXISTS admin_flagging BIGINT;
+ALTER TABLE bank DROP CONSTRAINT IF EXISTS bank_kantor_bayar_check;
+DO $$
+BEGIN
+    IF (SELECT data_type FROM information_schema.columns
+        WHERE table_name = 'bank' AND column_name = 'kantor_bayar') = 'text' THEN
+        ALTER TABLE bank ALTER COLUMN kantor_bayar TYPE TEXT[]
+            USING CASE WHEN kantor_bayar IS NULL THEN NULL ELSE ARRAY[kantor_bayar] END;
+    END IF;
+END $$;
+
+-- Produk yang tersedia di tiap bank, dengan batas usia dan tenor yang diatur admin.
+-- Pengajuan dengan usia masuk >= usia_masuk dan usia lunas <= usia_lunas termasuk produk ini.
+CREATE TABLE IF NOT EXISTS bank_produk (
+    bank        TEXT NOT NULL REFERENCES bank(kode) ON DELETE CASCADE,
+    produk      TEXT NOT NULL CHECK (produk IN ('Reguler', 'Platinum', 'Plus', 'Yatim')),
+    usia_masuk  INTEGER NOT NULL,   -- usia masuk minimal (tahun)
+    usia_lunas  INTEGER NOT NULL,   -- usia lunas maksimal (tahun)
+    maks_tenor  INTEGER,            -- bulan
+    rate_cbd    NUMERIC(7,4) NOT NULL DEFAULT 0,  -- rate CBD (%/tahun) untuk Total Angsuran
+    rate_bank   NUMERIC(7,4) NOT NULL DEFAULT 0,  -- rate bank (%/tahun) untuk Angsuran Eff
+    asuransi    NUMERIC(7,4) NOT NULL DEFAULT 0,  -- persen asuransi bank untuk produk ini
+    PRIMARY KEY (bank, produk)
+);
+-- Database lama: rate dan asuransi dulu ada di tabel bank (satu nilai untuk semua produk).
+-- Salin ke tiap produk yang belum punya nilai, lalu kolom lama tidak dipakai lagi.
+ALTER TABLE bank_produk ADD COLUMN IF NOT EXISTS rate_cbd  NUMERIC(7,4) NOT NULL DEFAULT 0;
+ALTER TABLE bank_produk ADD COLUMN IF NOT EXISTS rate_bank NUMERIC(7,4) NOT NULL DEFAULT 0;
+ALTER TABLE bank_produk ADD COLUMN IF NOT EXISTS asuransi  NUMERIC(7,4) NOT NULL DEFAULT 0;
+ALTER TABLE bank_produk ADD COLUMN IF NOT EXISTS maks_plafon BIGINT; -- 0/kosong = ikut maks plafon bank
+UPDATE bank_produk p SET
+    rate_cbd  = COALESCE(b.rate_cbd_0, 0),
+    rate_bank = COALESCE(CASE p.produk WHEN 'Reguler' THEN b.rate_bank_reguler
+                                       WHEN 'Platinum' THEN b.rate_bank_platinum END, 0),
+    asuransi  = COALESCE(b.asuransi, 0)
+FROM bank b
+WHERE b.kode = p.bank AND p.rate_cbd = 0 AND p.rate_bank = 0 AND p.asuransi = 0;
+
+-- Database lama: dulu satu baris bank = satu produk. Pindahkan produknya ke bank_produk,
+-- lalu hapus kolom produk lama dari tabel bank (jenis pensiun tidak dipakai lagi).
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_name = 'bank' AND column_name = 'nama_produk') THEN
+        INSERT INTO bank_produk (bank, produk, usia_masuk, usia_lunas, maks_tenor)
+            SELECT kode, nama_produk, usia_masuk, usia_lunas, maks_tenor FROM bank
+            ON CONFLICT DO NOTHING;
+        ALTER TABLE bank DROP COLUMN nama_produk, DROP COLUMN usia_masuk,
+            DROP COLUMN usia_lunas, DROP COLUMN maks_tenor, DROP COLUMN IF EXISTS jenis_pensiun;
+    END IF;
+END $$;
+
+CREATE TABLE IF NOT EXISTS area_pelayanan (
+    kode      TEXT PRIMARY KEY,
+    nama      TEXT NOT NULL,
+    bank      TEXT REFERENCES bank(kode),
+    provinsi  TEXT
+);
+
+-- Perubahan untuk database lama: area dulu terhubung ke koperasi, sekarang ke bank.
+-- Kolom koperasi lama dibiarkan (tidak dihapus) agar tidak ada data yang hilang.
+ALTER TABLE area_pelayanan ADD COLUMN IF NOT EXISTS bank TEXT REFERENCES bank(kode);
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_name = 'area_pelayanan' AND column_name = 'koperasi') THEN
+        ALTER TABLE area_pelayanan ALTER COLUMN koperasi DROP NOT NULL;
+    END IF;
+END $$;
+
+-- Status area pelayanan: ACTIVE atau INACTIVE.
+ALTER TABLE area_pelayanan ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'ACTIVE';
+
+-- Penanda import data sekali (mis. daftar area awal), supaya data yang sudah dihapus tidak ditambahkan lagi.
+CREATE TABLE IF NOT EXISTS data_impor (
+    kunci   TEXT PRIMARY KEY,
+    dibuat  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS unit_pelayanan (
+    kode         TEXT PRIMARY KEY,
+    nama         TEXT NOT NULL,
+    area         TEXT NOT NULL REFERENCES area_pelayanan(kode),
+    alamat       TEXT,
+    kepala_unit  TEXT,
+    telepon      TEXT
+);
+-- Unit pelayanan hanya punya kode (UP-xxxx), nama, dan status (ACTIVE / INACTIVE).
+-- Kolom area, alamat, kepala unit, dan telepon dibiarkan di database (tidak dipakai lagi).
+ALTER TABLE unit_pelayanan ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'ACTIVE';
+ALTER TABLE unit_pelayanan ALTER COLUMN area DROP NOT NULL;
+
+-- Pengajuan dari hasil simulasi pinjaman (dibuat dari menu Simulasi Pinjaman).
+CREATE TABLE IF NOT EXISTS pengajuan (
+    kode             TEXT PRIMARY KEY,
+    nopen            TEXT,
+    nama_pensiunan   TEXT,
+    tanggal_input    DATE,
+    tanggal_lahir    DATE,
+    jenis_pinjaman   TEXT,
+    jenis_pensiunan  TEXT,
+    kelompok_pensiun TEXT,
+    status_pembiayaan TEXT,
+    bank             TEXT,
+    produk_dipakai   TEXT,
+    tenor            INTEGER,
+    plafon           BIGINT,
+    angsuran         BIGINT,
+    total_potongan   BIGINT,
+    terima_bersih    BIGINT,
+    status           TEXT NOT NULL DEFAULT 'Diajukan',
+    dibuat_oleh      TEXT
+);
+
+CREATE TABLE IF NOT EXISTS mitra (
+    kode     TEXT PRIMARY KEY,
+    nama     TEXT NOT NULL,
+    jenis    TEXT,
+    kontak   TEXT,
+    telepon  TEXT,
+    status   TEXT NOT NULL DEFAULT 'Aktif'
+);
+
+CREATE TABLE IF NOT EXISTS account_officer (
+    kode            TEXT PRIMARY KEY,
+    nama            TEXT NOT NULL,
+    unit            TEXT NOT NULL REFERENCES unit_pelayanan(kode),
+    telepon         TEXT,
+    jumlah_nasabah  INTEGER NOT NULL DEFAULT 0,
+    status          TEXT NOT NULL DEFAULT 'Aktif'
+);
+
+-- Data karyawan (menu SDM › Data Karyawan).
+CREATE TABLE IF NOT EXISTS karyawan (
+    kode           TEXT PRIMARY KEY,
+    nama           TEXT NOT NULL,
+    nip            TEXT,
+    jabatan        TEXT,
+    unit           TEXT REFERENCES unit_pelayanan(kode),
+    tanggal_masuk  DATE,
+    telepon        TEXT,
+    status         TEXT NOT NULL DEFAULT 'Aktif'
+);
+
+-- Karyawan Pusat atau Cabang. Hanya karyawan Pusat yang boleh punya akun login dan absen.
+ALTER TABLE karyawan ADD COLUMN IF NOT EXISTS penempatan TEXT NOT NULL DEFAULT 'Pusat';
+-- Status kerja karyawan: PKWT (kontrak) atau Tetap.
+ALTER TABLE karyawan ADD COLUMN IF NOT EXISTS status_kerja TEXT NOT NULL DEFAULT 'PKWT';
+-- Rekening dan metode bayar gaji (default TRANSFER).
+ALTER TABLE karyawan ADD COLUMN IF NOT EXISTS no_rekening TEXT NOT NULL DEFAULT '';
+ALTER TABLE karyawan ADD COLUMN IF NOT EXISTS metode_bayar TEXT NOT NULL DEFAULT 'TRANSFER';
+-- Divisi karyawan (teks bebas, boleh kosong).
+ALTER TABLE karyawan ADD COLUMN IF NOT EXISTS divisi TEXT NOT NULL DEFAULT '';
+-- Akun login karyawan (boleh kosong; satu akun hanya untuk satu karyawan).
+-- Akun dihapus dari Daftar User → karyawan otomatis tidak punya akun lagi.
+ALTER TABLE karyawan ADD COLUMN IF NOT EXISTS username TEXT UNIQUE REFERENCES users(username) ON DELETE SET NULL;
+
+-- Absensi karyawan pusat: satu baris per karyawan per hari (tanggal WIB).
+-- Lokasi GPS dan jarak (meter) ke kantor dicatat saat masuk dan pulang; foto berupa data URL.
+CREATE TABLE IF NOT EXISTS absensi (
+    karyawan      TEXT NOT NULL REFERENCES karyawan(kode),
+    tanggal       DATE NOT NULL,
+    jam_masuk     TIMESTAMPTZ NOT NULL,
+    lat_masuk     DOUBLE PRECISION NOT NULL,
+    lng_masuk     DOUBLE PRECISION NOT NULL,
+    jarak_masuk   DOUBLE PRECISION NOT NULL,
+    terlambat     BOOLEAN NOT NULL DEFAULT false,
+    foto_masuk    TEXT NOT NULL,
+    jam_pulang    TIMESTAMPTZ,
+    lat_pulang    DOUBLE PRECISION,
+    lng_pulang    DOUBLE PRECISION,
+    jarak_pulang  DOUBLE PRECISION,
+    pulang_cepat  BOOLEAN NOT NULL DEFAULT false,
+    foto_pulang   TEXT,
+    PRIMARY KEY (karyawan, tanggal)
+);
+
+-- Lokasi kantor yang valid untuk absen (kantor pusat dan cabang tempat AO bekerja).
+CREATE TABLE IF NOT EXISTS lokasi_absensi (
+    kode  TEXT PRIMARY KEY,
+    nama  TEXT NOT NULL,
+    lat   DOUBLE PRECISION NOT NULL,
+    lng   DOUBLE PRECISION NOT NULL
+);
+ALTER TABLE absensi ADD COLUMN IF NOT EXISTS lokasi_masuk TEXT NOT NULL DEFAULT '';
+ALTER TABLE absensi ADD COLUMN IF NOT EXISTS lokasi_pulang TEXT;
+
+-- Kode IMS/IPC dari Admin SDM per sel absen: Cek In (masuk) = IMS, Cek Out (pulang) = IPC.
+CREATE TABLE IF NOT EXISTS absensi_kode (
+    karyawan TEXT NOT NULL REFERENCES karyawan(kode),
+    tanggal  DATE NOT NULL,
+    slot     TEXT NOT NULL CHECK (slot IN ('masuk', 'pulang')),
+    kode     TEXT NOT NULL,
+    PRIMARY KEY (karyawan, tanggal, slot)
+);
+
+-- Sarana prasarana (menu SDM › Sarana Prasarana): jenis barang, dan unit fisik tiap jenis.
+-- unit_terakhir: nomor unit terakhir (tidak pernah dipakai ulang), kode unit = KODE-001.
+CREATE TABLE IF NOT EXISTS sarana_barang (
+    kode           TEXT PRIMARY KEY,
+    nama           TEXT NOT NULL,
+    departemen     TEXT NOT NULL DEFAULT '',
+    satuan         TEXT NOT NULL DEFAULT '',
+    unit_terakhir  INTEGER NOT NULL DEFAULT 0
+);
+
+-- Unit fisik dengan lokasi sendiri; kode unit dipakai di QR code (satu QR per unit).
+CREATE TABLE IF NOT EXISTS sarana_unit (
+    kode    TEXT PRIMARY KEY,
+    barang  TEXT NOT NULL REFERENCES sarana_barang(kode),
+    lokasi  TEXT NOT NULL DEFAULT '',
+    dibuat  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS sarana_unit_barang ON sarana_unit (barang);
+-- Foto bukti bahwa unit benar ada (data URL, boleh kosong).
+ALTER TABLE sarana_unit ADD COLUMN IF NOT EXISTS foto TEXT;
+
+-- SDM: gaji pokok, tunjangan, dan masa PKWT tiap karyawan (satu baris per karyawan).
+-- Hak akses role yang diubah Administrator (menu/submenu); tanpa baris = pakai bawaan kode.
+CREATE TABLE IF NOT EXISTS role_akses (
+    kode    TEXT PRIMARY KEY,
+    akses   TEXT[] NOT NULL,
+    diubah  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS gaji_karyawan (
+    karyawan    TEXT PRIMARY KEY REFERENCES karyawan(kode),
+    gaji_pokok  BIGINT NOT NULL DEFAULT 0,
+    tunjangan   BIGINT NOT NULL DEFAULT 0,
+    pkwt_awal   DATE,
+    pkwt_akhir  DATE
+);
+-- Gaji diinput sebagai total; rincian (pokok 65%, tunjangan jabatan 20%, makan 8%, transport 7%) dihitung dari total.
+ALTER TABLE gaji_karyawan ADD COLUMN IF NOT EXISTS total BIGINT NOT NULL DEFAULT 0;
+UPDATE gaji_karyawan SET total = gaji_pokok + tunjangan WHERE total = 0 AND gaji_pokok + tunjangan <> 0;
+UPDATE gaji_karyawan SET gaji_pokok = ROUND(total * 0.65)::BIGINT, tunjangan = total - ROUND(total * 0.65)::BIGINT
+    WHERE gaji_pokok + tunjangan <> total;
+
+-- SDM: bonus, lembur, dan potongan tiap karyawan pada satu periode gaji (periode = YYYY-MM).
+CREATE TABLE IF NOT EXISTS gaji_periode (
+    periode   TEXT NOT NULL,
+    karyawan  TEXT NOT NULL REFERENCES karyawan(kode),
+    bonus     BIGINT NOT NULL DEFAULT 0,
+    lembur    BIGINT NOT NULL DEFAULT 0,
+    potongan  BIGINT NOT NULL DEFAULT 0,
+    PRIMARY KEY (periode, karyawan)
+);
+ALTER TABLE gaji_periode ADD COLUMN IF NOT EXISTS tunj_komunikasi BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE gaji_periode ADD COLUMN IF NOT EXISTS bpjs_kesehatan BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE gaji_periode ADD COLUMN IF NOT EXISTS bpjs_ketenagakerjaan BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE gaji_periode ADD COLUMN IF NOT EXISTS pph BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE gaji_periode ADD COLUMN IF NOT EXISTS iuran BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE gaji_periode ADD COLUMN IF NOT EXISTS potongan_pinjaman BIGINT NOT NULL DEFAULT 0;
+
+-- SDM: daftar periode gaji. Periode draf bisa diisi; setelah disubmit terkunci dan slipnya dibuat.
+CREATE TABLE IF NOT EXISTS gaji_periode_master (
+    periode        TEXT PRIMARY KEY,
+    status         TEXT NOT NULL DEFAULT 'draf',
+    dibuat         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    tanggal_submit DATE
+);
+
+-- SDM: salinan slip gaji per karyawan untuk satu periode yang sudah disubmit (tidak berubah setelahnya).
+CREATE TABLE IF NOT EXISTS slip_gaji (
+    periode          TEXT NOT NULL,
+    karyawan         TEXT NOT NULL,
+    nip              TEXT NOT NULL DEFAULT '',
+    nama             TEXT NOT NULL DEFAULT '',
+    jabatan          TEXT NOT NULL DEFAULT '',
+    departemen       TEXT NOT NULL DEFAULT '',
+    gaji_pokok       BIGINT NOT NULL DEFAULT 0,
+    tunj_jabatan     BIGINT NOT NULL DEFAULT 0,
+    tunj_makan       BIGINT NOT NULL DEFAULT 0,
+    tunj_transport   BIGINT NOT NULL DEFAULT 0,
+    bonus            BIGINT NOT NULL DEFAULT 0,
+    lembur           BIGINT NOT NULL DEFAULT 0,
+    terlambat        INT NOT NULL DEFAULT 0,
+    potongan_absensi BIGINT NOT NULL DEFAULT 0,
+    potongan_lainnya BIGINT NOT NULL DEFAULT 0,
+    gaji_bersih      BIGINT NOT NULL DEFAULT 0,
+    no_rekening      TEXT NOT NULL DEFAULT '',
+    metode_bayar     TEXT NOT NULL DEFAULT 'TRANSFER',
+    PRIMARY KEY (periode, karyawan)
+);
+ALTER TABLE slip_gaji ADD COLUMN IF NOT EXISTS no_rekening TEXT NOT NULL DEFAULT '';
+ALTER TABLE slip_gaji ADD COLUMN IF NOT EXISTS metode_bayar TEXT NOT NULL DEFAULT 'TRANSFER';
+
+-- SDM: pengajuan cuti, izin, dan sakit.
+CREATE TABLE IF NOT EXISTS pengajuan_izin (
+    kode         TEXT PRIMARY KEY,
+    karyawan     TEXT NOT NULL REFERENCES karyawan(kode),
+    jenis        TEXT NOT NULL,
+    mulai        DATE NOT NULL,
+    selesai      DATE NOT NULL,
+    alasan       TEXT NOT NULL DEFAULT '',
+    status       TEXT NOT NULL DEFAULT 'Diajukan',
+    catatan      TEXT NOT NULL DEFAULT '',
+    diputus_oleh TEXT NOT NULL DEFAULT '',
+    dibuat       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS pengajuan_izin_karyawan ON pengajuan_izin (karyawan);
+
+-- SDM: pengajuan perjalanan dinas beserta nominal biayanya.
+CREATE TABLE IF NOT EXISTS perjalanan_dinas (
+    kode         TEXT PRIMARY KEY,
+    karyawan     TEXT NOT NULL REFERENCES karyawan(kode),
+    tujuan       TEXT NOT NULL,
+    berangkat    DATE NOT NULL,
+    kembali      DATE NOT NULL,
+    keperluan    TEXT NOT NULL DEFAULT '',
+    nominal      BIGINT NOT NULL DEFAULT 0,
+    status       TEXT NOT NULL DEFAULT 'Diajukan',
+    catatan      TEXT NOT NULL DEFAULT '',
+    diputus_oleh TEXT NOT NULL DEFAULT '',
+    dibuat       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS perjalanan_dinas_karyawan ON perjalanan_dinas (karyawan);
+
+-- Bukti penggunaan dana perjalanan dinas (data URL gambar atau PDF).
+CREATE TABLE IF NOT EXISTS perjalanan_dinas_bukti (
+    id        BIGSERIAL PRIMARY KEY,
+    perjadin  TEXT NOT NULL REFERENCES perjalanan_dinas(kode) ON DELETE CASCADE,
+    nama      TEXT NOT NULL,
+    jenis     TEXT NOT NULL,
+    data      TEXT NOT NULL,
+    dibuat    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS perjalanan_dinas_bukti_perjadin ON perjalanan_dinas_bukti (perjadin);
