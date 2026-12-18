@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Aplikasi Koperasi Cempaka Bahtera Digdaya (Tim Pusat)
 
 Login wajib, sidebar 6 menu utama (Profile, Dashboard, SDM, Keuangan,
@@ -209,3 +210,6 @@ Submenu dengan `table` menampilkan tabel; kolomnya diatur di `frontend/src/table
 ```bash
 cd backend && go test -p 1 ./...
 ```
+=======
+# Test-Apps
+>>>>>>> de670432e986e8b90d50e38abc1d8b23c222da62
