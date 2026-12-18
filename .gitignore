@@ -33,6 +33,7 @@ scratch-build-*/
 reset/
 reset-database.ps1
 hapus-unit-contoh.ps1
+cek-tabel-tidak-dipakai.psi
 
 # Local development utilities
 link-skills.ps1

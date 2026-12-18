@@ -36,6 +36,16 @@ export const api = {
   update: (entity, id, data) =>
     request(`/api/master/${enc(entity)}/${enc(id)}`, { method: 'PUT', body: JSON.stringify(data) }),
   simulasiBank: () => request('/api/simulasi/bank'),
+  // Form Pengajuan Pinjaman: opsi unit/AO aktif, dan berkas PDF/MP4 per pengajuan.
+  pengajuanOpsi: () => request('/api/pengajuan/opsi'),
+  berkasPengajuan: (kode) => request(`/api/master/pengajuan/${enc(kode)}/berkas`),
+  unggahBerkas: (kode, jenis, file) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    // headers kosong: biar browser mengisi Content-Type multipart beserta batasnya.
+    return request(`/api/master/pengajuan/${enc(kode)}/berkas/${enc(jenis)}`, { method: 'PUT', body: fd, headers: {} })
+  },
+  berkasUrl: (kode, jenis) => `/api/master/pengajuan/${enc(kode)}/berkas/${enc(jenis)}`,
   // Profil saya (nama, kata sandi, foto).
   updateProfil: (data) => request('/api/profile', { method: 'PUT', body: JSON.stringify(data) }),
   setWarnaSidebar: (warna) =>

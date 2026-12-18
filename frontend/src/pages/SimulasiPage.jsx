@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import RupiahInput from '../components/RupiahInput'
 import Rupiah from '../components/Rupiah'
@@ -82,6 +83,7 @@ export default function SimulasiPage({ menu, sub }) {
   const { user } = useAuth()
   const [ajuan, setAjuan] = useState({ busy: false, pesan: '', galat: false })
   const reqId = useRef(0)
+  const navigate = useNavigate()
 
   useEffect(() => {
     api
@@ -161,8 +163,12 @@ export default function SimulasiPage({ menu, sub }) {
         total_potongan: String(Math.round(tampil.total_potongan)),
         terima_bersih: String(Math.round(tampil.terima_bersih)),
         dibuat_oleh: user?.nama || user?.username || '',
+        kantor_bayar: isian.kantor_bayar,
+        pembiayaan_sebelumnya: isian.pembiayaan_sebelumnya,
       })
-      setAjuan({ busy: false, pesan: `Pengajuan ${row?.kode ?? ''} tersimpan. Lihat di Daftar Pengajuan.`, galat: false })
+      // Hasil simulasi pindah ke Form Pengajuan untuk dilengkapi tim cabang.
+      if (row?.kode) navigate(`/${menu.key}/form-pengajuan?kode=${encodeURIComponent(row.kode)}`)
+      else setAjuan({ busy: false, pesan: 'Pengajuan tersimpan. Lihat di Daftar Pengajuan.', galat: false })
     } catch (err) {
       setAjuan({ busy: false, pesan: err.message, galat: true })
     }

@@ -38,6 +38,15 @@ var produkList = []string{"Reguler", "Platinum", "Plus", "Yatim"}
 // KantorBayarList: pilihan kantor bayar (bank bisa memilih lebih dari satu).
 var KantorBayarList = []string{"POS", "MANTAP", "BTN", "BRI"}
 
+// Pilihan Form Pengajuan Pinjaman (dropdown).
+var JenisAkadList = []string{"Konven", "Syariah"}
+var JenisMarginList = []string{"Anuitas", "Flat"}
+var JenisKelaminList = []string{"Laki-laki", "Perempuan"}
+var StatusPerkawinanList = []string{"Belum Kawin", "Kawin", "Janda", "Duda", "Cerai Mati"}
+var PendidikanList = []string{"SD", "SMP", "SMA/SMK", "D1/D2/D3", "D4/S1", "S2", "S3"}
+var AgamaList = []string{"Islam", "Kristen Protestan", "Katolik", "Hindu", "Buddha", "Konghucu"}
+var ProvinsiList = []string{"Aceh", "Sumatera Utara", "Sumatera Barat", "Riau", "Jambi", "Sumatera Selatan", "Bengkulu", "Lampung", "Kepulauan Bangka Belitung", "Kepulauan Riau", "DKI Jakarta", "Jawa Barat", "Jawa Tengah", "DI Yogyakarta", "Jawa Timur", "Banten", "Bali", "Nusa Tenggara Barat", "Nusa Tenggara Timur", "Kalimantan Barat", "Kalimantan Tengah", "Kalimantan Selatan", "Kalimantan Timur", "Kalimantan Utara", "Sulawesi Utara", "Sulawesi Tengah", "Sulawesi Selatan", "Sulawesi Tenggara", "Gorontalo", "Sulawesi Barat", "Maluku", "Maluku Utara", "Papua", "Papua Barat", "Papua Selatan", "Papua Tengah", "Papua Pegunungan", "Papua Barat Daya"}
+
 // MaksTotalBOP: batas BOP bank dan Total BOP simulasi
 // (BOP bank − deviasi + Extra BOP ÷ plafon) tidak boleh lebih dari 7%.
 const MaksTotalBOP = 7.0
@@ -209,7 +218,7 @@ var StatusKerjaList = []string{StatusKerjaPKWT, StatusKerjaTetap}
 var DivisiList = []string{"BISNIS", "KEUANGAN", "MCS", "OPERASIONAL", "SDM & SARANA", "KESEKRETARIATAN"}
 
 // updatable: entity yang boleh diubah lewat aplikasi.
-var updatable = map[string]bool{"bank": true, "karyawan": true, "area-pelayanan": true, "unit-pelayanan": true}
+var updatable = map[string]bool{"bank": true, "karyawan": true, "area-pelayanan": true, "unit-pelayanan": true, "pengajuan": true}
 
 var statusOpts = []string{"Aktif", "Nonaktif"}
 
@@ -294,6 +303,53 @@ var editable = map[string][]field{
 		{key: "terima_bersih", label: "Total pencairan", kind: "rupiah"},
 		{key: "dibuat_oleh", label: "Dibuat oleh"},
 		{key: "status", label: "Status", def: "Diajukan"},
+		{key: "juru_bayar_awal", label: "Juru bayar awal"},
+		{key: "juru_bayar_tujuan", label: "Juru bayar tujuan"},
+		{key: "nomor_rekening_juru_bayar_tujuan", label: "Nomor rekening juru bayar tujuan"},
+		{key: "pembiayaan_sebelumnya", label: "Pembiayaan sebelumnya"},
+		{key: "nik_ktp", label: "NIK KTP"},
+		{key: "nama_ktp", label: "Nama sesuai KTP"},
+		{key: "tempat_lahir_ktp", label: "Tempat lahir KTP"},
+		{key: "masa_berlaku_ktp", label: "Masa berlaku KTP"},
+		{key: "no_tlp", label: "No. TLP"},
+		{key: "npwp", label: "NPWP"},
+		{key: "alamat_ktp", label: "Alamat KTP"},
+		{key: "rt_ktp", label: "RT KTP"},
+		{key: "rw_ktp", label: "RW KTP"},
+		{key: "kelurahan_ktp", label: "Kelurahan KTP"},
+		{key: "kecamatan_ktp", label: "Kecamatan KTP"},
+		{key: "kabupaten_kota_ktp", label: "Kabupaten/Kota KTP"},
+		{key: "kode_pos_ktp", label: "Kode pos KTP"},
+		{key: "latitude", label: "Latitude"},
+		{key: "longitude", label: "Longitude"},
+		{key: "nama_ibu_kandung", label: "Nama ibu kandung"},
+		{key: "nik_pasangan", label: "NIK KTP pasangan"},
+		{key: "nama_pasangan", label: "Nama pasangan"},
+		{key: "tempat_lahir_pasangan", label: "Tempat lahir pasangan"},
+		{key: "hubungan_keluarga", label: "Hubungan"},
+		{key: "nama_keluarga_tidak_serumah", label: "Nama keluarga tidak serumah"},
+		{key: "no_tlp_keluarga", label: "No. TLP keluarga"},
+		{key: "alamat_keluarga", label: "Alamat keluarga"},
+		{key: "kode_jiwa", label: "Kode jiwa"},
+		{key: "nama_sesuai_skep", label: "Nama sesuai SKEP"},
+		{key: "nomor_skep", label: "Nomor SKEP"},
+		{key: "penerbit_skep", label: "Penerbit SKEP"},
+		{key: "pangkat_golongan", label: "Pangkat / golongan"},
+		{key: "tanggal_pelunasan", label: "Tanggal pelunasan", date: true},
+		{key: "tanggal_lahir_ktp", label: "Tanggal lahir KTP", date: true},
+		{key: "tanggal_lahir_pasangan", label: "Tanggal lahir pasangan", date: true},
+		{key: "tanggal_skep", label: "Tanggal SKEP", date: true},
+		{key: "tmt_pensiun", label: "TMT pensiun", date: true},
+		{key: "jenis_akad", label: "Jenis akad", options: JenisAkadList},
+		{key: "jenis_margin", label: "Jenis margin", options: JenisMarginList},
+		{key: "kantor_bayar", label: "Kantor bayar", options: KantorBayarList},
+		{key: "jenis_kelamin", label: "Jenis kelamin", options: JenisKelaminList},
+		{key: "pendidikan", label: "Pendidikan", options: PendidikanList},
+		{key: "agama", label: "Agama", options: AgamaList},
+		{key: "provinsi_ktp", label: "Provinsi KTP", options: ProvinsiList},
+		{key: "status_perkawinan", label: "Status perkawinan", options: StatusPerkawinanList},
+		{key: "unit_pelayanan", label: "Unit pelayanan", ref: "unit-pelayanan"},
+		{key: "ao", label: "Nama AO", ref: "account-officer"},
 	},
 	"karyawan": {
 		{key: "nama", label: "Nama", required: true},
@@ -317,6 +373,7 @@ var refs = map[string]map[string]string{
 	"area-pelayanan":  {"bank": "bank"},
 	"account-officer": {"unit": "unit-pelayanan"},
 	"karyawan":        {"unit": "unit-pelayanan"},
+	"pengajuan":       {"unit_pelayanan": "unit-pelayanan", "ao": "account-officer"},
 }
 
 var labels = map[string]string{

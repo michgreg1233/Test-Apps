@@ -106,7 +106,13 @@ func (h *Handler) manager(w http.ResponseWriter, r *http.Request) (string, bool)
 	if !ok {
 		return "", false
 	}
-	if !auth.CanManageEntity(u, entity) {
+	if entity == "pengajuan" {
+		// Form Pengajuan diisi tim cabang: cukup punya akses ke halaman pengajuan.
+		if !auth.CanView(u, pages[entity]) {
+			auth.WriteJSON(w, http.StatusForbidden, map[string]string{"error": "Anda tidak punya akses untuk mengubah data ini"})
+			return "", false
+		}
+	} else if !auth.CanManageEntity(u, entity) {
 		auth.WriteJSON(w, http.StatusForbidden, map[string]string{"error": "Anda tidak punya akses untuk mengubah data ini"})
 		return "", false
 	}

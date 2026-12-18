@@ -19,6 +19,7 @@ import SdmPeriodeGajiPage from './pages/SdmPeriodeGajiPage'
 import SdmIzinPage from './pages/SdmIzinPage'
 import SdmPerjadinPage from './pages/SdmPerjadinPage'
 import SimulasiPage from './pages/SimulasiPage'
+import FormPengajuanPage from './pages/FormPengajuanPage'
 import TablePage from './pages/TablePage'
 
 // Halaman awal tergantung role (mis. Keuangan → Dashboard Keuangan).
@@ -40,6 +41,7 @@ function SubPage({ menu, sub }) {
   if (!canView(user, menu, sub)) return <NoAccess />
   if (sub.page === 'profil-saya') return <ProfilSaya menu={menu} sub={sub} />
   if (sub.page === 'simulasi') return <SimulasiPage menu={menu} sub={sub} />
+  if (sub.page === 'form-pengajuan') return <FormPengajuanPage menu={menu} sub={sub} />
   if (sub.page === 'absensi') return <AbsensiPage menu={menu} sub={sub} />
   if (sub.page === 'dashboard-sdm') return <DashboardSdmPage menu={menu} sub={sub} />
   if (sub.page === 'sarana') return <SaranaPage menu={menu} sub={sub} />

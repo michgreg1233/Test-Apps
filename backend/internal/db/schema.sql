@@ -174,6 +174,55 @@ CREATE TABLE IF NOT EXISTS pengajuan (
     dibuat_oleh      TEXT
 );
 
+-- Form Pengajuan Pinjaman (diisi tim cabang setelah hasil simulasi diajukan). Berkas (PDF/MP4) disimpan sebagai file, bukan di kolom ini.
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS jenis_akad TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS jenis_margin TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS juru_bayar_awal TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS kantor_bayar TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS juru_bayar_tujuan TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS nomor_rekening_juru_bayar_tujuan TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS pembiayaan_sebelumnya TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS nik_ktp TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS nama_ktp TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS tempat_lahir_ktp TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS masa_berlaku_ktp TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS no_tlp TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS npwp TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS pendidikan TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS jenis_kelamin TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS agama TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS alamat_ktp TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS rt_ktp TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS rw_ktp TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS kelurahan_ktp TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS kecamatan_ktp TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS provinsi_ktp TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS kabupaten_kota_ktp TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS kode_pos_ktp TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS latitude TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS longitude TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS nama_ibu_kandung TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS status_perkawinan TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS nik_pasangan TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS nama_pasangan TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS tempat_lahir_pasangan TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS hubungan_keluarga TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS nama_keluarga_tidak_serumah TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS no_tlp_keluarga TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS alamat_keluarga TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS kode_jiwa TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS nama_sesuai_skep TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS nomor_skep TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS penerbit_skep TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS pangkat_golongan TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS unit_pelayanan TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS ao TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS tanggal_pelunasan DATE;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS tanggal_lahir_ktp DATE;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS tanggal_lahir_pasangan DATE;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS tanggal_skep DATE;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS tmt_pensiun DATE;
+
 CREATE TABLE IF NOT EXISTS mitra (
     kode     TEXT PRIMARY KEY,
     nama     TEXT NOT NULL,

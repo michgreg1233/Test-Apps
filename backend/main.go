@@ -122,6 +122,10 @@ func main() {
 	mux.Handle("POST /api/master/{entity}", h.Protect(http.HandlerFunc(mh.Create)))
 	mux.Handle("PUT /api/master/{entity}/{kode}", h.Protect(http.HandlerFunc(mh.Update)))
 	mux.Handle("DELETE /api/master/{entity}/{kode}", h.Protect(http.HandlerFunc(mh.Delete)))
+	mux.Handle("GET /api/pengajuan/opsi", h.Protect(http.HandlerFunc(mh.FormOpsi)))
+	mux.Handle("GET /api/master/pengajuan/{kode}/berkas", h.Protect(http.HandlerFunc(mh.ListBerkas)))
+	mux.Handle("PUT /api/master/pengajuan/{kode}/berkas/{jenis}", h.Protect(http.HandlerFunc(mh.UploadBerkas)))
+	mux.Handle("GET /api/master/pengajuan/{kode}/berkas/{jenis}", h.Protect(http.HandlerFunc(mh.GetBerkas)))
 	mux.Handle("POST /api/master/karyawan/{kode}/akun", h.Protect(http.HandlerFunc(mh.BuatAkun)))
 
 	// SDM › Absensi (absen masuk/pulang dengan GPS dan foto; rekap untuk Admin/Manajer SDM).

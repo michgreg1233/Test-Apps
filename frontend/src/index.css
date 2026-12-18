@@ -753,3 +753,7 @@ table.tabel-gaji th.actions-col { width: 250px; }
 /* Tolak pengajuan: alasan wajib diisi. */
 .tolak-alasan { display: flex; flex-direction: column; gap: 6px; font-size: .88rem; font-weight: 500; }
 .tolak-alasan textarea { padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius); resize: vertical; min-height: 84px; }
+
+/* Form Pengajuan Pinjaman: alamat (textarea) memanjang satu baris penuh. */
+.form-section.cols label.penuh { grid-column: 1 / -1; }
+.form-section textarea { padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius); resize: vertical; min-height: 60px; font: inherit; }

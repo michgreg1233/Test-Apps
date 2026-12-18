@@ -79,6 +79,7 @@ export const MENU = [
     submenus: [
       { key: 'simulasi-pinjaman', label: 'Simulasi Pinjaman', page: 'simulasi' },
       { key: 'daftar-pengajuan', label: 'Daftar Pengajuan', table: 'pengajuan' },
+      { key: 'form-pengajuan', label: 'Form Pengajuan Pinjaman', page: 'form-pengajuan' },
     ],
   },
   {
