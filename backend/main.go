@@ -276,7 +276,7 @@ func main() {
 
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           auth.SecurityHeaders(mux),
+		Handler:           auth.CORS(auth.SecurityHeaders(mux), strings.Split(os.Getenv("CORS_ORIGIN"), ",")),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	log.Printf("Server berjalan di %s", addr)

@@ -3,9 +3,12 @@ function kirimCatatan(path, catatan) {
   return request(path, { method: 'POST', body: JSON.stringify({ catatan }) })
 }
 
+// Alamat backend. Kosong = same-origin (pengembangan lokal dan build di PC). Untuk GitHub Pages diisi URL tunnel.
+const BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '')
+
 async function request(path, options = {}) {
-  const res = await fetch(path, {
-    credentials: 'same-origin',
+  const res = await fetch(BASE + path, {
+    credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     ...options,
   })
@@ -68,12 +71,12 @@ export const api = {
     fd.append('file', file)
     return request(`/api/master/pengajuan/${enc(kode)}/berkas-tambahan`, { method: 'POST', body: fd, headers: {} })
   },
-  berkasUrl: (kode, jenis) => `/api/master/pengajuan/${enc(kode)}/berkas/${enc(jenis)}`,
+  berkasUrl: (kode, jenis) => `${BASE}/api/master/pengajuan/${enc(kode)}/berkas/${enc(jenis)}`,
   // Daftar SLIK: pengajuan yang belum punya hasil SLIK, dan simpan hasil Pass atau Reject.
   // Unduh berkas sebagai blob lewat fetch (sesi ikut terkirim), lalu ditampilkan lewat object URL.
   // Tidak bergantung pada header framing di browser, dan galat server tetap terbaca.
   unduhBerkas: async (kode, jenis) => {
-    const res = await fetch(`/api/master/pengajuan/${enc(kode)}/berkas/${enc(jenis)}`, { credentials: 'same-origin' })
+    const res = await fetch(`${BASE}/api/master/pengajuan/${enc(kode)}/berkas/${enc(jenis)}`, { credentials: 'include' })
     if (!res.ok) {
       const data = await res.json().catch(() => ({}))
       const err = new Error(data.error || `Terjadi kesalahan (${res.status})`)
@@ -146,7 +149,7 @@ export const api = {
   saranaUbahUnit: (kode, lokasi) =>
     request(`/api/sarana/unit/${enc(kode)}`, { method: 'PUT', body: JSON.stringify({ lokasi }) }),
   saranaHapusUnit: (kode) => request(`/api/sarana/unit/${enc(kode)}`, { method: 'DELETE' }),
-  saranaQrUrl: (kode) => `/api/sarana/unit/${enc(kode)}/qr`,
+  saranaQrUrl: (kode) => `${BASE}/api/sarana/unit/${enc(kode)}/qr`,
   saranaFoto: (kode) => request(`/api/sarana/unit/${enc(kode)}/foto`),
   saranaSimpanFoto: (kode, foto) =>
     request(`/api/sarana/unit/${enc(kode)}/foto`, { method: 'PUT', body: JSON.stringify({ foto }) }),

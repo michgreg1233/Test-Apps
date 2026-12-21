@@ -34,7 +34,7 @@ export default function Sidebar({ open, onNavigate }) {
   return (
     <aside className={`sidebar ${open ? 'open' : ''}`} aria-label="Menu utama">
       <div className="brand">
-        <img className="brand-logo brand-foto" src={foto || "/logo-koperasi.jpg"} alt="" />
+        <img className="brand-logo brand-foto" src={foto || `${import.meta.env.BASE_URL}logo-koperasi.jpg`} alt="" />
         <div>
           <div className="brand-name">Koperasi Cempaka</div>
           <div className="brand-sub">Bahtera Digdaya · Pusat</div>

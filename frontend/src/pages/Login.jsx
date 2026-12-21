@@ -34,7 +34,7 @@ export default function Login() {
   return (
     <div className="login-page">
       <form className="login-card" onSubmit={onSubmit} aria-labelledby="login-judul">
-        <img className="login-logo" src="/logo-koperasi.jpg" alt="Logo Koperasi Cempaka Bahtera Digdaya" />
+        <img className="login-logo" src={`${import.meta.env.BASE_URL}logo-koperasi.jpg`} alt="Logo Koperasi Cempaka Bahtera Digdaya" />
         {/* <h1 id="login-judul">Koperasi Cempaka Bahtera Digdaya</h1> */}
         <p className="muted">Masuk untuk melanjutkan ke aplikasi tim pusat</p>
         {error && <div className="alert" role="alert">{error}</div>}

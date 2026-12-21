@@ -50,7 +50,7 @@ func (m *Manager) Issue(w http.ResponseWriter, username string) {
 		Path:     "/",
 		HttpOnly: true,
 		Secure:   m.secure,
-		SameSite: http.SameSiteLaxMode,
+		SameSite: sameSite(m.secure),
 		Expires:  time.Unix(exp, 0),
 	})
 }
@@ -58,7 +58,7 @@ func (m *Manager) Issue(w http.ResponseWriter, username string) {
 func (m *Manager) Clear(w http.ResponseWriter) {
 	http.SetCookie(w, &http.Cookie{
 		Name: cookieName, Value: "", Path: "/", HttpOnly: true,
-		Secure: m.secure, SameSite: http.SameSiteLaxMode, MaxAge: -1,
+		Secure: m.secure, SameSite: sameSite(m.secure), MaxAge: -1,
 	})
 }
 
@@ -122,3 +122,12 @@ func SecurityHeaders(next http.Handler) http.Handler {
 
 // WriteJSON menulis v sebagai JSON dengan status yang diberikan.
 func WriteJSON(w http.ResponseWriter, status int, v any) { writeJSON(w, status, v) }
+
+// sameSite memilih mode cookie sesi. Di HTTPS (secure) memakai SameSite=None agar cookie ikut
+// terkirim dari frontend di origin lain (GitHub Pages) ke backend lewat tunnel. Tanpa HTTPS tetap Lax.
+func sameSite(secure bool) http.SameSite {
+	if secure {
+		return http.SameSiteNoneMode
+	}
+	return http.SameSiteLaxMode
+}
