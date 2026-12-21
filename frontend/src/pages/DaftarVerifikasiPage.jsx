@@ -34,6 +34,9 @@ const tampilJam = (v) => (typeof v === 'number' && v > 0 ? `${v} jam` : '–')
 const TAHAP = ['1', '2', '3']
 
 // Kolom yang sama untuk antrian dan tiap tabel Verifikator.
+// Layar HP (lebar sampai 768px): iframe PDF sering diunduh, jadi tampilkan tombol Buka berkas.
+const pratinjauHp = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
+
 const KOLOM = [
   { key: 'nopen', label: 'Nopen' },
   { key: 'nama_ktp', label: 'Nama Debitur' },
@@ -219,7 +222,9 @@ function PeriksaModal({ row, nama, baru, bisaSetujui, sibuk, onAksi, onClose }) 
           {previewAda ? (
             videoPreview
               ? <video controls src={previewAda} title="Pratinjau video" />
-              : <iframe title="Pratinjau berkas" src={previewAda} />
+              : pratinjauHp()
+                ? <div className="pratinjau-kosong"><button type="button" className="btn-primary" onClick={() => window.open(previewAda, '_blank', 'noopener')}>Buka berkas</button></div>
+                : <iframe title="Pratinjau berkas" src={previewAda} />
           ) : (
             <div className="pratinjau-kosong"><span className="muted">{infoPreview}</span></div>
           )}

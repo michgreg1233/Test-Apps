@@ -20,6 +20,9 @@ import { SECTIONS } from '../formPengajuan'
 // Hak akses: User Bank dan Admin Bank (role baru di roles.go), ASDIR (akses penuh).
 
 // Kolom tabel (No dibuat oleh tabel sendiri). Created At memakai waktu pembuatan pengajuan.
+// Layar HP (lebar sampai 768px): iframe PDF sering diunduh, jadi tampilkan tombol Buka berkas.
+const pratinjauHp = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
+
 const KOLOM = [
   { key: 'nopen', label: 'Nopen' },
   { key: 'nama_ktp', label: 'Nama Debitur' }, // Nama Sesuai KTP, sama dengan Daftar Pengajuan
@@ -216,7 +219,9 @@ function FormWorkPaperSlik({ row, onClose, onSimpan }) {
         <div className="pratinjau-berkas">
           <div className="muted" style={{ padding: '8px 12px', borderBottom: '1px solid var(--border)', fontSize: '.85rem' }}>Berkas SLIK pengajuan</div>
           {pratinjau?.url ? (
-            <iframe title="Berkas SLIK pengajuan" src={pratinjau.url} />
+            pratinjauHp()
+              ? <div className="pratinjau-kosong"><button type="button" className="btn-primary" onClick={() => window.open(pratinjau.url, '_blank', 'noopener')}>Buka berkas</button></div>
+              : <iframe title="Berkas SLIK pengajuan" src={pratinjau.url} />
           ) : (
             <div className="pratinjau-kosong">
               <span className="muted">{pratinjau === null ? 'Memuat…' : pratinjau.galat}</span>
