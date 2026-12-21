@@ -870,6 +870,14 @@ table.tabel-periode th.actions-col, table.tabel-periode td.actions-col { width: 
 .pratinjau-berkas { min-width: 0; min-height: 60vh; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-alt); overflow: hidden; }
 .pratinjau-berkas iframe, .pratinjau-berkas video { flex: 1 1 auto; width: 100%; height: 100%; min-height: 0; border: 0; background: var(--surface); }
 .pratinjau-kosong { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: 16px; text-align: center; }
+/* HP (layar sempit): pratinjau berkas hanya setinggi tab dan tombol Buka berkas (sekitar 120 px).
+   Baris grid dibiarkan mengisi tinggi popup, jadi align-content dikunci ke atas; min-height 60vh tidak dipakai. */
+@media (max-width: 900px) {
+  .form-dua-kolom { align-content: start; }
+  .pratinjau-berkas, .modal.modal-lengkapi .pratinjau-berkas { min-height: 0; max-height: 120px; overflow-y: auto; flex: 0 0 auto; }
+  .modal.modal-lengkapi { height: auto; max-height: calc(100vh - 32px); }
+  .modal.modal-lengkapi .form-dua-kolom { flex: 0 0 auto; }
+}
 /* Popup Lengkapi Pengajuan: lebar 3/5 layar, tinggi mengisi layar supaya pratinjau setinggi mungkin. */
 .modal.modal-lengkapi { width: 60vw; max-width: none; height: calc(100vh - 32px); }
 .modal.modal-lengkapi .modal-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
