@@ -1,0 +1,52 @@
+name: Deploy frontend ke GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Pasang dependensi frontend
+        run: npm ci
+        working-directory: frontend
+      - name: Build frontend untuk GitHub Pages
+        run: npm run build
+        working-directory: frontend
+        env:
+          VITE_BASE: /Test-Apps/
+          # URL tunnel ke backend di PC, diisi di Settings > Secrets and variables > Actions > Variables
+          VITE_API_BASE: ${{ vars.VITE_API_BASE }}
+      - name: Salin index.html ke 404.html (rute SPA)
+        run: cp frontend/dist/index.html frontend/dist/404.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
