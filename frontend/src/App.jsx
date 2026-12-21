@@ -20,6 +20,8 @@ import SdmIzinPage from './pages/SdmIzinPage'
 import SdmPerjadinPage from './pages/SdmPerjadinPage'
 import SdmLemburPage from './pages/SdmLemburPage'
 import DaftarSlikPage from './pages/DaftarSlikPage'
+import DaftarApprovalPage from './pages/DaftarApprovalPage'
+import DaftarCheckerAkadPage from './pages/DaftarCheckerAkadPage'
 import DaftarVerifikasiPage from './pages/DaftarVerifikasiPage'
 import DaftarKomitePage from './pages/DaftarKomitePage'
 import PelengkapanPage from './pages/PelengkapanPage'
@@ -59,7 +61,9 @@ function SubPage({ menu, sub }) {
   if (sub.page === 'daftar-verifikasi') return <DaftarVerifikasiPage menu={menu} sub={sub} />
   if (sub.page === 'daftar-komite') return <DaftarKomitePage menu={menu} sub={sub} />
   if (sub.page === 'pelengkapan') return <PelengkapanPage menu={menu} sub={sub} />
-  if (sub.page === 'slik-ditolak') return <PengajuanDitolakPage menu={menu} sub={sub} tahap="slik" />
+  if (sub.page === 'daftar-approval') return <DaftarApprovalPage menu={menu} sub={sub} />
+  if (sub.page === 'checker-akad') return <DaftarCheckerAkadPage menu={menu} sub={sub} />
+  if (sub.page === 'slik-ditolak')return <PengajuanDitolakPage menu={menu} sub={sub} tahap="slik" />
   if (sub.page === 'approval-ditolak') return <PengajuanDitolakPage menu={menu} sub={sub} tahap="approval" />
   if (sub.page === 'pending-verifikasi') return <PengajuanDitolakPage menu={menu} sub={sub} tahap="pending" />
   if (sub.page === 'dashboard-operasional') return <DashboardOperasionalPage menu={menu} sub={sub} />

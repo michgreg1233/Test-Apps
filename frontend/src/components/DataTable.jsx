@@ -135,7 +135,7 @@ export default function DataTable({ columns, rows, actions, filterKolom, onFilte
                 <tr key={`${current * PAGE_SIZE + i}-${r.kode ?? r.username ?? ''}`}>
                   <td className="num muted">{current * PAGE_SIZE + i + 1}</td>
                   {columns.map((c) => (
-                    <td key={c.key} className={kelasKolom(c) || (c.type === 'akses' || c.wrap ? 'wrap' : '')}>{c.render ? c.render(r[c.key]) : formatCell(r[c.key], c.type)}</td>
+                    <td key={c.key} className={kelasKolom(c) || (c.type === 'akses' || c.wrap ? 'wrap' : '')}>{c.render ? c.render(r[c.key], r) : formatCell(r[c.key], c.type)}</td>
                   ))}
                   {actions && <td className="actions-col">{actions(r)}</td>}
                 </tr>

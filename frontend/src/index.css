@@ -123,6 +123,17 @@ select { background-color: var(--surface); color: var(--text); }
   border-radius: var(--radius-sm); font-size: .82rem; font-weight: 500; }
 .btn-small:hover:not(:disabled) { border-color: var(--green); color: var(--green-dark); background: var(--green-soft); }
 .btn-small.danger:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); background: var(--danger-light); }
+/* Tombol aksi keputusan, sama di semua popup (Mich, 2026-12-21): Revisi kuning, Setujui hijau, Tolak merah. */
+/* Ukuran dan bentuk sama dengan Riwayat dan Batal (gayaTombolSekunder di gayaUi.js); hanya warna isi yang berbeda. */
+.btn-revisi, .btn-setujui, .btn-tolak { display: inline-block; padding: 6px 12px; border: 1px solid transparent; border-radius: var(--radius);
+  font: inherit; font-size: .88rem; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.btn-revisi { background: #f2b233; color: #2b1d00; border-color: #f2b233; }
+.btn-revisi:hover:not(:disabled) { background: #d99a1e; border-color: #d99a1e; }
+.btn-setujui { background: #1e6b3f; color: #fff; border-color: #1e6b3f; }
+.btn-setujui:hover:not(:disabled) { background: #165231; border-color: #165231; }
+.btn-tolak { background: var(--danger); color: #fff; border-color: var(--danger); }
+.btn-tolak:hover:not(:disabled) { background: var(--danger-dark); border-color: var(--danger-dark); }
+.btn-revisi:disabled, .btn-setujui:disabled, .btn-tolak:disabled { opacity: .5; cursor: not-allowed; }
 :where(.btn-primary, .btn-outline, .btn-danger, .btn-small):disabled { opacity: .55; }
 .icon-btn { display: grid; place-items: center; width: 32px; height: 32px; background: none; border: 0;
   border-radius: var(--radius-sm); color: var(--muted); transition: background-color var(--dur-cepat), color var(--dur-cepat); }

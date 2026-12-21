@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { api } from '../api'
 import CatatanModal from '../components/CatatanModal'
 import DataTable from '../components/DataTable'
@@ -14,11 +14,11 @@ const gayaTombolAksi = { ...gayaTombolSekunder, minWidth: '7.5rem', whiteSpace: 
 // Kolom waktu dan Lama Antrian: nilai tetap angka (bisa diurutkan), tampil dengan "jam"; "–" bila 0.
 const tampilJam = (v) => (typeof v === 'number' && v > 0 ? `${v} jam` : '–')
 // Operasional › Daftar Komite (Mich, 2026-12-19).
-// Tabel mengikuti Daftar Verifikasi, termasuk tombol aksi (Periksa dan Extract PDF).
+// Tabel mengikuti Daftar Verifikasi, dengan tombol aksi Periksa (Extract PDF dihapus, Mich 2026-12-21).
 // Data masuk ke sini setelah verifikator menekan Setujui.
 // Revisi: pengajuan kembali ke verifikator yang mengambilnya. Catatan wajib.
 // Tolak: pengajuan keluar dari Daftar Komite dan masuk Pending Verifikasi. Catatan wajib.
-// Setujui di Komite belum berfungsi (tombolnya nonaktif). Extract PDF juga nonaktif.
+// Setujui: pengajuan menjadi Disetujui (status Komite), catatan wajib. Butuh izin per user "komite-setujui".
 
 // Kolom sama dengan tabel Daftar Verifikasi, ditambah Status Komite.
 const KOLOM = [
@@ -30,15 +30,14 @@ const KOLOM = [
   { key: 'plafon', label: 'Plafon', type: 'rupiah' },
   { key: 'produk_dipakai', label: 'Produk' },
   { key: 'jenis_pinjaman', label: 'Jenis Pinjaman' },
-  { key: 'status_pembiayaan', label: 'Status Pembiayaan' },
   { key: 'status_task', label: 'Status Task' },
   { key: 'status_slik', label: 'Status Slik' },
+  { key: 'nama_verifikator', label: 'Nama Verifikator' },
   { key: 'lama_antrian', label: 'Lama Antrian', type: 'number', render: tampilJam },
   { key: 'time_bisnis', label: 'Time Bisnis', type: 'number', render: tampilJam },
   { key: 'time_bank', label: 'Time Bank', type: 'number', render: tampilJam },
   { key: 'time_ops', label: 'Time Ops', type: 'number', render: tampilJam },
   { key: 'status_pengajuan_dana', label: 'Status Pengajuan Dana' },
-  { key: 'status_komite', label: 'Status Komite' },
 ]
 
 // Ringkasan pengajuan di popup Periksa (hanya dibaca).
@@ -56,15 +55,18 @@ const RINGKASAN = [
 
 // Popup Periksa Komite: ringkasan, tombol Revisi dan Tolak aktif (keduanya meminta catatan), Setujui nonaktif.
 function PeriksaModal({ row, onClose, onSelesai }) {
-  const [catatanAksi, setCatatanAksi] = useState('') // 'revisi' | 'tolak' | '' (popup catatan terbuka)
+  const [catatanAksi, setCatatanAksi] = useState('') // 'revisi' | 'tolak' | 'setujui' | '' (popup catatan terbuka)
   const [riwayatBuka, setRiwayatBuka] = useState(false) // popup Riwayat tahap terbuka
 
-  // Revisi dan Tolak dengan catatan wajib. Galat dilempar ke popup catatan agar ditampilkan di sana.
+  // Revisi, Tolak, dan Setujui dengan catatan wajib. Galat dilempar ke popup catatan agar ditampilkan di sana.
   const jalankan = async (aksi, catatan) => {
-    await (aksi === 'revisi' ? api.revisiKomite(row.kode, catatan) : api.tolakKomite(row.kode, catatan))
+    const kirim = aksi === 'setujui' ? api.setujuiKomite : aksi === 'revisi' ? api.revisiKomite : api.tolakKomite
+    await kirim(row.kode, catatan)
     onSelesai()
     return true
   }
+  const LABEL = { setujui: 'Setujui', revisi: 'Revisi', tolak: 'Tolak' }
+  const TOMBOL = { setujui: 'Setujui pengajuan', revisi: 'Kirim revisi', tolak: 'Tolak pengajuan' }
 
   return (
     <>
@@ -78,9 +80,9 @@ function PeriksaModal({ row, onClose, onSelesai }) {
           ))}
         </dl>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', flexWrap: 'wrap' }}>
-          <button type="button" style={gayaTombolSekunder} onClick={() => setCatatanAksi('revisi')}>Revisi</button>
-          <button type="button" style={gayaTombolSekunder} disabled title="Belum diaktifkan">Setujui</button>
-          <button type="button" style={gayaTombolSekunder} onClick={() => setCatatanAksi('tolak')}>Tolak</button>
+          <button type="button" className="btn-revisi" onClick={() => setCatatanAksi('revisi')}>Revisi</button>
+          <button type="button" className="btn-setujui" onClick={() => setCatatanAksi('setujui')}>Setujui</button>
+          <button type="button" className="btn-tolak" onClick={() => setCatatanAksi('tolak')}>Tolak</button>
           <button type="button" style={gayaTombolSekunder} onClick={() => setRiwayatBuka(true)}>Riwayat</button>
           <button type="button" style={gayaTombolSekunder} onClick={onClose}>Batal</button>
         </div>
@@ -90,9 +92,9 @@ function PeriksaModal({ row, onClose, onSelesai }) {
       )}
       {catatanAksi && (
         <CatatanModal
-          judul={`${catatanAksi === 'revisi' ? 'Revisi' : 'Tolak'} pengajuan ${row.nopen || row.kode}`}
-          aksi={catatanAksi === 'revisi' ? 'Revisi' : 'Tolak'}
-          tombol={catatanAksi === 'revisi' ? 'Kirim revisi' : 'Tolak pengajuan'}
+          judul={`${LABEL[catatanAksi]} pengajuan ${row.nopen || row.kode}`}
+          aksi={LABEL[catatanAksi]}
+          tombol={TOMBOL[catatanAksi]}
           onKirim={(c) => jalankan(catatanAksi, c)}
           onClose={() => setCatatanAksi('')}
         />
@@ -103,14 +105,21 @@ function PeriksaModal({ row, onClose, onSelesai }) {
 
 export default function DaftarKomitePage({ menu, sub }) {
   const [rows, setRows] = useState([])
+  const [namaVerifikator, setNamaVerifikator] = useState({}) // "1" | "2" | "3" → nama pemegang tabel verifikator
   const [galat, setGalat] = useState('')
   const [periksa, setPeriksa] = useState(null)
   const [muat, setMuat] = useState(0) // naik setiap daftar perlu dimuat ulang
+  // Nama Verifikator: nama pemegang tabel verifikator tempat pengajuan diambil (kolom "verifikator" = 1, 2, atau 3).
+  const tampilRows = useMemo(
+    // Nama yang tersimpan saat Periksa dipakai dulu. Data lama (belum tersimpan) memakai nama pemegang saat ini.
+    () => rows.map((r) => ({ ...r, nama_verifikator: r.verifikator_nama || namaVerifikator[r.verifikator] || '–' })),
+    [rows, namaVerifikator],
+  )
 
   useEffect(() => {
     let batal = false
     api.verifikasi()
-      .then((d) => { if (!batal) { setRows(d.komite ?? []); setGalat('') } })
+      .then((d) => { if (!batal) { setRows(d.komite ?? []); setNamaVerifikator(d.nama_verifikator ?? {}); setGalat('') } })
       .catch((e) => { if (!batal) setGalat(e.message) })
     return () => { batal = true }
   }, [muat])
@@ -122,14 +131,11 @@ export default function DaftarKomitePage({ menu, sub }) {
       {galat && <p className="error-text" role="alert">{galat}</p>}
       <DataTable
         columns={KOLOM}
-        rows={rows}
+        rows={tampilRows}
         actions={(row) => (
           <div style={gayaAksi}>
             <button type="button" style={gayaTombolAksi} onClick={() => setPeriksa(row)} aria-label={`Periksa ${row.nopen}`}>
               Periksa
-            </button>
-            <button type="button" style={gayaTombolAksi} disabled title="Belum diaktifkan">
-              Extract PDF
             </button>
           </div>
         )}

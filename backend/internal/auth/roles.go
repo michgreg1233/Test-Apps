@@ -204,6 +204,7 @@ func jabatan(kode, prefix, nama, dasar string) Role {
 const (
 	AksiPeriksaVerifikasi = "verifikasi-periksa"
 	AksiSetujuiVerifikasi = "verifikasi-setujui"
+	AksiSetujuiKomite     = "komite-setujui"
 )
 
 // rolesVerifikasi: Staff Verifikator (Daftar Verifikasi, Mich 2026-12-19). Pemegangnya memeriksa pengajuan.

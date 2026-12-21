@@ -36,7 +36,7 @@ const statusTaskMenungguKomite = "Menunggu Komite"
 
 // pindahVerifikator: penyimpanan yang bisa memindahkan pengajuan ke tabel Verifikator N.
 type pindahVerifikator interface {
-	PindahVerifikator(kode, tahap string, pada time.Time) error
+	PindahVerifikator(kode, tahap, nama string, pada time.Time) error
 }
 
 // setujuiVerifikasi: penyimpanan yang bisa memasukkan pengajuan dari Verifikator N ke Daftar Komite.
@@ -132,6 +132,9 @@ func kelompokVerifikasi(baris Row) string {
 	if teksBaris(baris, "ditolak_tahap") != "" {
 		return "pending" // ditolak di Verifikasi atau Komite (Mich, 2026-12-21): tampil di Pending Verifikasi
 	}
+	if teksBaris(baris, "komite_status") == komiteDisetujui {
+		return "disetujui" // sudah disetujui Komite (Mich, 2026-12-21): hilang dari Daftar Komite, tampil di Daftar Approval
+	}
 	if _, sudahKomite := baris["komite_masuk_pada"]; sudahKomite {
 		return "komite"
 	}
@@ -153,6 +156,11 @@ func barisVerifikasi(baris Row, namaUnit map[string]string, kini time.Time) map[
 		"kode":                  kode,
 		"nopen":                 baris["nopen"],
 		"nama_ktp":              baris["nama_ktp"],
+		"nik_ktp":               baris["nik_ktp"],
+		"tempat_lahir_ktp":      baris["tempat_lahir_ktp"],
+		"tanggal_lahir_ktp":     baris["tanggal_lahir_ktp"],
+		"jenis_kelamin":         baris["jenis_kelamin"],
+		"status_perkawinan":     baris["status_perkawinan"],
 		"unit_pelayanan":        unit,
 		"bank":                  baris["bank"],
 		"tenor":                 baris["tenor"],
@@ -166,6 +174,7 @@ func barisVerifikasi(baris Row, namaUnit map[string]string, kini time.Time) map[
 		"status_pengajuan_dana": "",
 		"status_komite":         teksBaris(baris, "komite_status"),
 		"verifikator":           teksBaris(baris, "verifikator"),
+		"verifikator_nama":      teksBaris(baris, "verifikator_nama"),
 		"ditolak_tahap":         teksBaris(baris, "ditolak_tahap"),
 		"ditolak_oleh":          teksBaris(baris, "ditolak_oleh"),
 		"ditolak_pada":          baris["ditolak_pada"],
@@ -269,7 +278,8 @@ func (h *Handler) PeriksaVerifikasi(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, errors.New("penyimpanan belum mendukung Daftar Verifikasi"))
 		return
 	}
-	if err := pindah.PindahVerifikator(kode, tahap, time.Now()); err != nil {
+	// Nama user yang Periksa disimpan di pengajuan, agar nama verifikator tetap meski pemegang role berganti (Mich, 2026-12-21).
+	if err := pindah.PindahVerifikator(kode, tahap, namaPelaku(u), time.Now()); err != nil {
 		writeErr(w, err)
 		return
 	}
@@ -328,7 +338,7 @@ func (h *Handler) SetujuiVerifikasi(w http.ResponseWriter, r *http.Request) {
 }
 
 // PindahVerifikator (Store di memori): mengisi verifikator pengajuan bila belum diambil.
-func (s *Store) PindahVerifikator(kode, tahap string, pada time.Time) error {
+func (s *Store) PindahVerifikator(kode, tahap, nama string, pada time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	i := s.find("pengajuan", kode)
@@ -340,12 +350,13 @@ func (s *Store) PindahVerifikator(kode, tahap string, pada time.Time) error {
 		return ConflictError("Pengajuan ini sudah ada di Verifikator " + v)
 	}
 	baris["verifikator"] = tahap
+	baris["verifikator_nama"] = nama
 	baris["verifikator_diambil_pada"] = pada.Format(time.RFC3339)
 	return nil
 }
 
 // PindahVerifikator (PostgreSQL): mengunci baris pengajuan lalu mengisi verifikator bila masih kosong.
-func (p *PGStore) PindahVerifikator(kode, tahap string, pada time.Time) error {
+func (p *PGStore) PindahVerifikator(kode, tahap, nama string, pada time.Time) error {
 	ctx, cancel := db.Ctx()
 	defer cancel()
 	return pgx.BeginFunc(ctx, p.pool, func(tx pgx.Tx) error {
@@ -359,8 +370,8 @@ func (p *PGStore) PindahVerifikator(kode, tahap string, pada time.Time) error {
 		if sudah != "" {
 			return ConflictError("Pengajuan ini sudah ada di Verifikator " + sudah)
 		}
-		_, err = tx.Exec(ctx, `UPDATE pengajuan SET verifikator = $2, verifikator_diambil_pada = $3 WHERE kode = $1`,
-			kode, tahap, pada)
+		_, err = tx.Exec(ctx, `UPDATE pengajuan SET verifikator = $2, verifikator_diambil_pada = $3, verifikator_nama = $4 WHERE kode = $1`,
+			kode, tahap, pada, nama)
 		return err
 	})
 }

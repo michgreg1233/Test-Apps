@@ -28,6 +28,7 @@ var IzinKelola = []struct{ Kode, Label string }{
 	{"account-officer", "Kelola Daftar Account Officer"},
 	{"verifikasi-periksa", "Periksa pengajuan di Daftar Verifikasi"},
 	{"verifikasi-setujui", "Setujui pengajuan di Daftar Verifikasi"},
+	{"komite-setujui", "Setujui pengajuan di Daftar Komite"},
 }
 
 // roleBolehGaji: role yang boleh mengelola gaji (sama dengan aturan tanpaGaji).

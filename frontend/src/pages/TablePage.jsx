@@ -256,7 +256,7 @@ export default function TablePage({ menu, sub }) {
                         setIzinPilih((cur) => (e.target.checked ? [...cur, p.kode] : cur.filter((k) => k !== p.kode)))
                       }
                     />{' '}
-                    {p.label}
+                    {p.label} <span className="muted">[{p.kode}]</span>
                   </label>
                 ))}
               </fieldset>

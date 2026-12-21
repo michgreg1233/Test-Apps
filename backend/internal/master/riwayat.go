@@ -3,6 +3,7 @@ package master
 import (
 	"errors"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 
@@ -55,7 +56,22 @@ func (h *Handler) RiwayatPengajuan(w http.ResponseWriter, r *http.Request) {
 	if rows == nil {
 		rows = []Row{}
 	}
+	// Terbaru di atas (Mich, 2026-12-21). Isi entri tidak diubah, hanya urutannya.
+	sort.SliceStable(rows, func(i, j int) bool { return waktuRiwayat(rows[i]).After(waktuRiwayat(rows[j])) })
 	auth.WriteJSON(w, http.StatusOK, map[string]any{"riwayat": rows})
+}
+
+// waktuRiwayat membaca kolom pada, baik berupa waktu dari PostgreSQL maupun teks RFC3339 dari memori.
+func waktuRiwayat(r Row) time.Time {
+	switch v := r["pada"].(type) {
+	case time.Time:
+		return v
+	case string:
+		if t, err := time.Parse(time.RFC3339Nano, v); err == nil {
+			return t
+		}
+	}
+	return time.Time{}
 }
 
 // CatatRiwayat (Store di memori): riwayat disimpan di memori bersama data lain.

@@ -15,10 +15,106 @@ import (
 // Daftar Komite (Operasional, Mich 2026-12-19).
 // Revisi: pengajuan kembali ke tabel verifikator yang mengambilnya (komite_masuk_pada dikosongkan).
 // Tolak (Mich 2026-12-21): pengajuan keluar dari Daftar Komite dan masuk Pending Verifikasi (ditolak_tahap = komite).
-// Setujui di Komite belum diaktifkan (tombolnya nonaktif di halaman).
-// Revisi dan Tolak wajib membawa catatan (catatan.go).
+// Setujui di Komite (Mich, 2026-12-21): komite_status = "Disetujui". Butuh izin per user "komite-setujui" (PunyaAksi).
+// Revisi, Tolak, dan Setujui wajib membawa catatan (catatan.go).
 
 const halamanKomite = "operasional/daftar-komite"
+
+// statusTaskMenungguApproval: status task setelah Komite menyetujui. Pengajuan pindah ke Daftar Approval (Mich, 2026-12-21).
+// Teks ini belum ada di kode lain sebelumnya; Mich yang menentukannya.
+const statusTaskMenungguApproval = "Menunggu Approval"
+
+// setujuiKomite: penyimpanan yang bisa menyetujui pengajuan di Daftar Komite.
+type setujuiKomite interface {
+	SetujuiKomite(kode, catatan, pelaku string) error
+}
+
+// SetujuiKomite: POST /api/komite/{kode}/setujui (isian: catatan).
+func (h *Handler) SetujuiKomite(w http.ResponseWriter, r *http.Request) {
+	u, _ := auth.CurrentUser(r)
+	if !auth.CanView(u, halamanKomite) {
+		auth.WriteJSON(w, http.StatusForbidden, map[string]string{"error": "Anda tidak punya akses ke Daftar Komite"})
+		return
+	}
+	if !auth.PunyaAksi(u, auth.AksiSetujuiKomite) {
+		auth.WriteJSON(w, http.StatusForbidden, map[string]string{"error": "Akun Anda tidak punya izin menyetujui di Daftar Komite"})
+		return
+	}
+	kode := strings.ToUpper(strings.TrimSpace(r.PathValue("kode")))
+	if !kodeBerkasValid.MatchString(kode) {
+		auth.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "Kode pengajuan tidak valid"})
+		return
+	}
+	catatan, ok := bacaCatatan(w, r)
+	if !ok {
+		return
+	}
+	a, ok := h.store.(setujuiKomite)
+	if !ok {
+		writeErr(w, errors.New("penyimpanan belum mendukung Daftar Komite"))
+		return
+	}
+	if err := a.SetujuiKomite(kode, catatan, namaPelaku(u)); err != nil {
+		writeErr(w, err)
+		return
+	}
+	if err := catatRiwayat(h.store, kode, "komite", "setujui", namaPelaku(u), catatan); err != nil {
+		writeErr(w, err)
+		return
+	}
+	auth.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+// SetujuiKomite (Store di memori): menandai pengajuan di Daftar Komite sebagai Disetujui.
+func (s *Store) SetujuiKomite(kode, catatan, pelaku string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := s.find("pengajuan", kode)
+	if i < 0 {
+		return ErrNotFound
+	}
+	baris := s.data["pengajuan"][i]
+	if _, ada := baris["komite_masuk_pada"]; !ada {
+		return ConflictError("Pengajuan ini belum masuk Daftar Komite")
+	}
+	if teksBaris(baris, "ditolak_tahap") != "" {
+		return ConflictError("Pengajuan ini sudah ditolak")
+	}
+	if teksBaris(baris, "komite_status") == komiteDisetujui {
+		return ConflictError("Pengajuan ini sudah disetujui Komite")
+	}
+	baris["komite_status"] = komiteDisetujui
+	baris["status_task"] = statusTaskMenungguApproval
+	return nil
+}
+
+// SetujuiKomite (PostgreSQL): mengunci baris lalu mengisi komite_status = Disetujui.
+func (p *PGStore) SetujuiKomite(kode, catatan, pelaku string) error {
+	ctx, cancel := db.Ctx()
+	defer cancel()
+	return pgx.BeginFunc(ctx, p.pool, func(tx pgx.Tx) error {
+		var sudah bool
+		var ditolak, status string
+		err := tx.QueryRow(ctx, `SELECT komite_masuk_pada IS NOT NULL, ditolak_tahap, COALESCE(komite_status, '') FROM pengajuan WHERE kode = $1 FOR UPDATE`, kode).
+			Scan(&sudah, &ditolak, &status)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		} else if err != nil {
+			return err
+		}
+		if !sudah {
+			return ConflictError("Pengajuan ini belum masuk Daftar Komite")
+		}
+		if ditolak != "" {
+			return ConflictError("Pengajuan ini sudah ditolak")
+		}
+		if status == komiteDisetujui {
+			return ConflictError("Pengajuan ini sudah disetujui Komite")
+		}
+		_, err = tx.Exec(ctx, `UPDATE pengajuan SET komite_status = $2, status_task = $3 WHERE kode = $1`, kode, komiteDisetujui, statusTaskMenungguApproval)
+		return err
+	})
+}
 
 // aksiKomite: penyimpanan yang bisa mengembalikan (Revisi) dan menolak (Tolak) pengajuan di Daftar Komite.
 type aksiKomite interface {

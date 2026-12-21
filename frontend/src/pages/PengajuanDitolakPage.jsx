@@ -3,14 +3,17 @@ import { api } from '../api'
 import CatatanModal from '../components/CatatanModal'
 import DataTable from '../components/DataTable'
 import RiwayatModal from '../components/RiwayatModal'
+import Modal from '../components/Modal'
+import FormPengajuanIsi from '../components/FormPengajuanIsi'
 import { gayaTombolSekunder } from '../gayaUi'
 
 // Tabel pengajuan yang ditolak di tiap tahap (Mich, 2026-12-21).
 //   slik      Bank › Daftar SLIK Ditolak: status SLIK = Reject.
-//   approval  Bank › Approval Ditolak: kosong dulu, belum ada aksi Tolak di approval.
+//   approval  Bank › Approval Ditolak: ditolak bank di Daftar Approval (ditolak_tahap = approval).
 //   pending   Pelayanan › Pending Verifikasi: ditolak di Verifikasi (ditolak_tahap = verifikasi)
 //             atau di Komite (ditolak_tahap = komite).
 // Data diambil dari daftar pengajuan lalu disaring di sini.
+// Di Pending Verifikasi ada tombol Lengkapi (popup yang sama dengan Daftar Pengajuan > Lengkapi), Riwayat, dan Kembalikan.
 
 const KOLOM = [
   { key: 'nopen', label: 'Nopen' },
@@ -26,15 +29,18 @@ const KOLOM = [
 
 const SARING = {
   slik: (r) => r.status_slik === 'Reject',
-  approval: () => false,
+  approval: (r) => r.ditolak_tahap === 'approval',
   pending: (r) => r.ditolak_tahap === 'verifikasi' || r.ditolak_tahap === 'komite',
 }
+
+const gayaTombol = { ...gayaTombolSekunder, minWidth: '7.5rem', whiteSpace: 'nowrap' }
 
 export default function PengajuanDitolakPage({ menu, sub, tahap }) {
   const [rows, setRows] = useState(null)
   const [galat, setGalat] = useState('')
   const [muat, setMuat] = useState(0)
-  const [aksi, setAksi] = useState(null) // { row, tipe: 'kembalikan' | 'riwayat' } bila popup terbuka
+  const [aksi, setAksi] = useState(null) // { row, tipe: 'lengkapi' | 'kembalikan' } bila popup terbuka
+  const [riwayat, setRiwayat] = useState(null) // baris yang riwayatnya dibuka
 
   useEffect(() => {
     let batal = false
@@ -52,14 +58,19 @@ export default function PengajuanDitolakPage({ menu, sub, tahap }) {
     return true
   }
 
-  // Tombol aksi hanya di Pending Verifikasi; tahap lain cukup melihat Riwayat.
+  // Tombol aksi tiap baris. Lengkapi dan Kembalikan hanya di Pending Verifikasi, Riwayat di semua tahap.
   const tombol = (row) => (
     <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
-      <button type="button" style={gayaTombolSekunder} onClick={() => setAksi({ row, tipe: 'riwayat' })} aria-label={`Riwayat ${row.nopen}`}>
+      {tahap === 'pending' && (
+        <button type="button" style={gayaTombol} onClick={() => setAksi({ row, tipe: 'lengkapi' })} aria-label={`Lengkapi ${row.nopen}`}>
+          Lengkapi
+        </button>
+      )}
+      <button type="button" style={gayaTombol} onClick={() => setRiwayat(row)} aria-label={`Riwayat ${row.nopen}`}>
         Riwayat
       </button>
       {tahap === 'pending' && (
-        <button type="button" style={gayaTombolSekunder} onClick={() => setAksi({ row, tipe: 'kembalikan' })} aria-label={`Kembalikan ${row.nopen}`}>
+        <button type="button" style={gayaTombol} onClick={() => setAksi({ row, tipe: 'kembalikan' })} aria-label={`Kembalikan ${row.nopen}`}>
           Kembalikan
         </button>
       )}
@@ -72,8 +83,17 @@ export default function PengajuanDitolakPage({ menu, sub, tahap }) {
       <h2>{sub.label}</h2>
       {galat && <p className="error-text" role="alert">{galat}</p>}
       <DataTable columns={KOLOM} rows={rows ?? []} actions={tombol} />
-      {aksi?.tipe === 'riwayat' && (
-        <RiwayatModal kode={aksi.row.kode} judul={`Riwayat ${aksi.row.nopen || aksi.row.kode}`} onClose={() => setAksi(null)} />
+      {aksi?.tipe === 'lengkapi' && (
+        <Modal title={[aksi.row.nopen, aksi.row.nama_pensiunan].filter(Boolean).join(' - ') || aksi.row.kode} onClose={() => setAksi(null)} kelas="modal-lengkapi">
+          <FormPengajuanIsi
+            kode={aksi.row.kode}
+            popup
+            onSelesai={() => { setAksi(null); setMuat((n) => n + 1) }}
+          />
+        </Modal>
+      )}
+      {riwayat && (
+        <RiwayatModal kode={riwayat.kode} judul={`Riwayat ${riwayat.nopen || riwayat.kode}`} onClose={() => setRiwayat(null)} />
       )}
       {aksi?.tipe === 'kembalikan' && (
         <CatatanModal

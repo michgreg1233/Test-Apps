@@ -299,10 +299,14 @@ ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_bank_nama TEXT;
 -- Daftar Verifikasi (Mich, 2026-12-19): '' = belum diambil verifikator; '1', '2', '3' = masuk tabel Verifikator N.
 ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS verifikator TEXT NOT NULL DEFAULT '';
 ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS verifikator_diambil_pada TIMESTAMPTZ;
+-- Nama verifikator yang Periksa pengajuan ini, disimpan saat Periksa (Mich, 2026-12-21). Kosong = data lama.
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS verifikator_nama TEXT NOT NULL DEFAULT '';
 -- Setujui di Verifikator memasukkan pengajuan ke Daftar Komite (Mich, 2026-12-19). NULL = belum masuk Komite.
 ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS komite_masuk_pada TIMESTAMPTZ;
 -- Status di Daftar Komite: '' atau 'Ditolak' (Tolak, Mich 2026-12-19). Pengajuan tetap tampil di Komite.
 ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS komite_status TEXT NOT NULL DEFAULT '';
+-- Keputusan bank di Daftar Approval (Mich, 2026-12-21): Disetujui (ke Checker Akad) atau Ditolak (ke Approval Ditolak).
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS approval_status TEXT NOT NULL DEFAULT '';
 -- Ditolak (Mich, 2026-12-21): '' atau 'verifikasi' (ditolak di tabel Verifikator) atau 'komite' (ditolak di Daftar Komite).
 -- Pengajuan yang ditolak tampil di Pending Verifikasi.
 ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS ditolak_tahap TEXT NOT NULL DEFAULT '';

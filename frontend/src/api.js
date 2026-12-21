@@ -94,12 +94,20 @@ export const api = {
   simpanSlik: (kode, data) => request(`/api/slik/pengajuan/${enc(kode)}`, { method: 'PUT', body: JSON.stringify(data) }),
   // Daftar Verifikasi: antrian dan tabel Verifikator 1-3; Periksa memindahkan pengajuan ke Verifikator N.
   verifikasi: () => request('/api/verifikasi'),
+  // Bank > Daftar Approval: pengajuan ber-SLIK yang sudah disetujui Komite (hanya baca).
+  approval: () => request('/api/approval'),
+  // Keputusan bank di Daftar Approval: Setujui pindah ke Checker Akad, Tolak pindah ke Approval Ditolak (catatan wajib).
+  setujuiApproval: (kode, catatan) => kirimCatatan(`/api/approval/${enc(kode)}/setujui`, catatan),
+  tolakApproval: (kode, catatan) => kirimCatatan(`/api/approval/${enc(kode)}/tolak`, catatan),
+  // Operasional > Checker Akad: pengajuan yang sudah disetujui bank (hanya baca).
+  checkerAkad: () => request('/api/checker-akad'),
   periksaVerifikasi: (kode) => request(`/api/verifikasi/${enc(kode)}/periksa`, { method: 'POST' }),
   // Setujui, Tolak, Revisi, dan Approve wajib membawa catatan dari user yang melakukan aksi (Mich, 2026-12-21).
   setujuiVerifikasi: (kode, catatan) => kirimCatatan(`/api/verifikasi/${enc(kode)}/setujui`, catatan),
   tolakVerifikasi: (kode, catatan) => kirimCatatan(`/api/verifikasi/${enc(kode)}/tolak`, catatan),
   // Daftar Komite: Revisi mengembalikan pengajuan ke verifikator; Tolak memindahkan pengajuan ke Pending Verifikasi.
   revisiKomite: (kode, catatan) => kirimCatatan(`/api/komite/${enc(kode)}/revisi`, catatan),
+  setujuiKomite: (kode, catatan) => kirimCatatan(`/api/komite/${enc(kode)}/setujui`, catatan),
   tolakKomite: (kode, catatan) => kirimCatatan(`/api/komite/${enc(kode)}/tolak`, catatan),
   pelengkapan: () => request('/api/pelengkapan'),
   dashboardOperasional: () => request('/api/dashboard/operasional'),

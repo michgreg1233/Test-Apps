@@ -14,6 +14,7 @@ import { hasilDariPengajuan } from '../simSnapshot'
 import { formatKoordinat, petaUrl } from '../koordinat'
 import { gayaTab, gayaTombolSekunder } from '../gayaUi'
 import { BERKAS, SECTIONS } from '../formPengajuan'
+import { cetakFormKtp } from '../components/CetakKtp'
 
 // Semua berkas pengajuan di pratinjau kanan, sama dengan popup Lengkapi (Daftar Pengajuan).
 const BERKAS_SEMUA = [...BERKAS, { kunci: 'hasil_slik', label: 'Berkas Hasil SLIK', format: 'PDF' }]
@@ -29,7 +30,7 @@ const tampilJam = (v) => (typeof v === 'number' && v > 0 ? `${v} jam` : '–')
 // (Verifikator 1, 2, atau 3), lalu pengajuan hilang dari antrian. Periksa di tabel Verifikator hanya membuka popup.
 // Setujui di tabel Verifikator memasukkan pengajuan ke Daftar Komite.
 // Judul tiap tabel memakai nama pemegang role Staff Verifikator.
-// Tombol Extract PDF (ceklis KTP) dibuat nonaktif sampai Mich memutuskan.
+// Tombol Extract PDF membuka Form Verifikasi Kesesuaian KTP vs Dukcapil (lihat components/CetakKtp.js).
 
 const TAHAP = ['1', '2', '3']
 
@@ -102,7 +103,7 @@ function LihatSection({ section, data }) {
 
 // Popup Periksa: dua kolom seperti Daftar SLIK. Kiri dua tab (hanya dibaca), kanan pratinjau berkas SLIK.
 // Tidak ada tab keputusan; Setujui ada di tombol baris tabel Verifikator.
-function PeriksaModal({ row, nama, baru, bisaSetujui, sibuk, onAksi, onClose }) {
+export function PeriksaModal({ row, nama, baru, bisaSetujui, sibuk, onAksi, onClose, keterangan }) {
   const { user } = useAuth()
   const [tab, setTab] = useState('pinjaman')
   // Data lengkap pengajuan, untuk tab yang hanya dibaca. null = memuat.
@@ -170,7 +171,7 @@ function PeriksaModal({ row, nama, baru, bisaSetujui, sibuk, onAksi, onClose }) 
       <div className="form-dua-kolom">
         <div className="form-grid kolom-kiri">
           <p className="muted" style={{ margin: 0 }}>
-            {baru ? 'Dipindahkan ke tabel' : 'Ada di tabel'} {nama}.
+            {keterangan ?? `${baru ? 'Dipindahkan ke tabel' : 'Ada di tabel'} ${nama}.`}
           </p>
           <div role="tablist" aria-label="Bagian Periksa verifikasi" style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', paddingBottom: '12px', borderBottom: '1px solid var(--border)' }}>
             {TAB.map((t) => (
@@ -233,8 +234,7 @@ function PeriksaModal({ row, nama, baru, bisaSetujui, sibuk, onAksi, onClose }) 
             {bisaSetujui && (
               <button
                 type="button"
-                className="btn-primary"
-                style={{ whiteSpace: 'nowrap' }}
+                className="btn-setujui"
                 onClick={() => onAksi('setujui')}
                 disabled={sibuk === row.kode}
               >
@@ -242,7 +242,7 @@ function PeriksaModal({ row, nama, baru, bisaSetujui, sibuk, onAksi, onClose }) 
               </button>
             )}
             {bisaSetujui && (
-              <button type="button" style={gayaTombolSekunder} onClick={() => onAksi('tolak')} disabled={sibuk === row.kode}>Tolak</button>
+              <button type="button" className="btn-tolak" onClick={() => onAksi('tolak')} disabled={sibuk === row.kode}>Tolak</button>
             )}
             <button type="button" style={gayaTombolSekunder} onClick={() => onAksi('riwayat')}>Riwayat</button>
             <button type="button" style={gayaTombolSekunder} onClick={onClose}>Batal</button>
@@ -253,7 +253,7 @@ function PeriksaModal({ row, nama, baru, bisaSetujui, sibuk, onAksi, onClose }) 
   )
 }
 
-// Tombol aksi tiap baris: Periksa dan Extract PDF (nonaktif). Setujui ada di footer popup Periksa.
+// Tombol aksi tiap baris: Periksa dan Extract PDF. Setujui ada di footer popup Periksa.
 function TombolAksi({ row, sibuk, onPeriksa }) {
   return (
     <div style={gayaAksi}>
@@ -268,8 +268,8 @@ function TombolAksi({ row, sibuk, onPeriksa }) {
           Periksa
         </button>
       )}
-      <button type="button" style={gayaTombolAksi} disabled title="Belum diaktifkan">
-        Extract PDF
+      <button type="button" style={gayaTombolAksi} onClick={() => cetakFormKtp(row)} aria-label={`Ceklist KTP ${row.nopen}`}>
+        Ceklist KTP
       </button>
     </div>
   )

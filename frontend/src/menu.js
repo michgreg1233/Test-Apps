@@ -70,6 +70,7 @@ export const MENU = [
       { key: 'pengajuan', label: 'Pengajuan Pembiayaan', tebakan: true },
       { key: 'daftar-slik', label: 'Daftar SLIK', page: 'daftar-slik' },
       { key: 'slik-ditolak', label: 'Daftar SLIK Ditolak', page: 'slik-ditolak' },
+      { key: 'daftar-approval', label: 'Daftar Approval', page: 'daftar-approval' },
       { key: 'approval-ditolak', label: 'Approval Ditolak', page: 'approval-ditolak' },
       { key: 'daftar', label: 'Daftar Pembiayaan', tebakan: true },
       { key: 'angsuran', label: 'Angsuran', tebakan: true },
@@ -95,6 +96,7 @@ export const MENU = [
     submenus: [
       { key: 'daftar-verifikasi', label: 'Daftar Verifikasi', page: 'daftar-verifikasi' },
       { key: 'daftar-komite', label: 'Daftar Komite', page: 'daftar-komite' },
+      { key: 'checker-akad', label: 'Checker Akad', page: 'checker-akad' },
     ],
   },
 ]

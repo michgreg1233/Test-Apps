@@ -254,12 +254,21 @@ export default function FormPengajuanIsi({ kode, dariSimulasi: awal = null, onKo
         setDaftar((d) => [...(d || []), dibuat])
         target = dibuat.kode
         setKodeAktif(target) // tombol Unggah langsung aktif
-        onKodeBaru?.(target) // halaman tetap di pengajuan ini, supaya berkas bisa langsung diunggah
+        if (popup) onKodeBaru?.(target) // popup: kode baru dikabarkan ke pemanggil (halaman form dikosongkan setelah simpan)
       } else {
         const baru = await api.update('pengajuan', kode, payload)
         setDaftar((d) => d.map((r) => (r.kode === kode ? { ...r, ...baru } : r)))
       }
-      if (popup) onSelesai?.() // popup Lengkapi ditutup setelah simpan
+      if (popup) {
+        onSelesai?.() // popup Lengkapi ditutup setelah simpan
+      } else {
+        // Halaman: setelah tersimpan, semua isian dikosongkan (termasuk hasil simulasi) dan halaman kembali ke form kosong.
+        setValues({ jenis_akad: 'Konven', jenis_margin: 'Anuitas' })
+        setDariSimulasi(null)
+        setBerkas({})
+        setKodeAktif('')
+        onSelesai?.()
+      }
       setSimpan({ busy: false, teks: `Form pengajuan ${target} tersimpan.`, galat: false })
     } catch (err) {
       setSimpan({ busy: false, teks: err.message, galat: true })
