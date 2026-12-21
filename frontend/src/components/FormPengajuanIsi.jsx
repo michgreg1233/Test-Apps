@@ -26,6 +26,9 @@ import { BERKAS, HASIL_SIMULASI, SECTIONS } from '../formPengajuan'
 // Semua berkas pengajuan yang ditampilkan di tab Berkas. Hasil SLIK hanya diunggah dari Daftar SLIK, jadi tanpa tombol hapus.
 const BERKAS_SEMUA = [...BERKAS, { kunci: 'hasil_slik', label: 'Berkas Hasil SLIK', format: 'PDF', readonly: true }]
 
+// Layar HP (lebar sampai 768px). Dipakai untuk memilih tombol Buka berkas, bukan iframe pratinjau.
+const pratinjauHp = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
+
 const ukuranKb = (n) => (n >= 1 << 20 ? `${(n / (1 << 20)).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
 
 // Ekstensi tetap mengikuti format berkas (PDF atau MP4). Petugas hanya mengetik bagian nama, ekstensinya tidak bisa diubah.
@@ -559,7 +562,10 @@ export default function FormPengajuanIsi({ kode, dariSimulasi: awal = null, onKo
           {previewAda ? (
             videoPreview
               ? <video controls src={previewAda} title="Pratinjau video" />
-              : <iframe title="Pratinjau berkas" src={previewAda} />
+              : pratinjauHp()
+                // HP: iframe PDF sering diunduh, jadi buka di tab baru yang memakai penampil bawaan.
+                ? <div className="pratinjau-kosong"><button type="button" className="btn-primary" onClick={() => window.open(previewAda, '_blank', 'noopener')}>Buka berkas</button></div>
+                : <iframe title="Pratinjau berkas" src={previewAda} />
           ) : (
             <div className="pratinjau-kosong"><span className="muted">{infoPreview}</span></div>
           )}
