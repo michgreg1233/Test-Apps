@@ -548,7 +548,8 @@ export default function FormPengajuanIsi({ kode, dariSimulasi: awal = null, onKo
           <div className="sim-actions">{tombolSimpan}</div>
         </div>
 
-        <div className="pratinjau-berkas">
+        {/* HP: area pratinjau dibuat ringkas (sekitar 120 px): tab berkas dan tombol Buka berkas. */}
+        <div className="pratinjau-berkas" style={pratinjauHp() ? { maxHeight: '120px', overflowY: 'auto' } : undefined}>
           <div className="muted" style={{ padding: '8px 12px', borderBottom: '1px solid var(--border)', fontSize: '.85rem' }}>
             <div role="group" aria-label="Pilih berkas untuk pratinjau" style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
               {adaList.length === 0 && <span className="muted">Belum ada berkas yang diunggah</span>}
@@ -560,11 +561,11 @@ export default function FormPengajuanIsi({ kode, dariSimulasi: awal = null, onKo
             </div>
           </div>
           {previewAda ? (
-            videoPreview
-              ? <video controls src={previewAda} title="Pratinjau video" />
-              : pratinjauHp()
-                // HP: iframe PDF sering diunduh, jadi buka di tab baru yang memakai penampil bawaan.
-                ? <div className="pratinjau-kosong"><button type="button" className="btn-primary" onClick={() => window.open(previewAda, '_blank', 'noopener')}>Buka berkas</button></div>
+            pratinjauHp()
+              // HP: iframe PDF sering diunduh, jadi tombol membuka berkas di tab baru yang memakai penampil bawaan.
+              ? <div className="pratinjau-kosong"><button type="button" className="btn-primary" onClick={() => window.open(previewAda, '_blank', 'noopener')}>Buka berkas</button></div>
+              : videoPreview
+                ? <video controls src={previewAda} title="Pratinjau video" />
                 : <iframe title="Pratinjau berkas" src={previewAda} />
           ) : (
             <div className="pratinjau-kosong"><span className="muted">{infoPreview}</span></div>
