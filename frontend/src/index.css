@@ -885,8 +885,8 @@ table.tabel-periode th.actions-col, table.tabel-periode td.actions-col { width: 
 /* HP (layar sempit), ditaruh paling akhir supaya menang atas aturan popup Lengkapi di atas.
    Pratinjau berkas hanya setinggi tab dan tombol Buka berkas (sekitar 120 px); tanpa min-height. */
 @media (max-width: 900px) {
-  .modal.modal-lengkapi { height: auto !important; max-height: calc(100vh - 32px) !important; }
-  .modal.modal-lengkapi .modal-body { flex: 0 0 auto !important; }
+  .modal.modal-lengkapi { height: calc(100vh - 32px) !important; max-height: calc(100vh - 32px) !important; }
+  .modal.modal-lengkapi .modal-body { flex: 1 1 auto !important; min-height: 0 !important; overflow-y: auto !important; }
   .modal.modal-lengkapi .form-dua-kolom { flex: 0 0 auto !important; align-content: start !important; }
   .pratinjau-berkas, .modal.modal-lengkapi .pratinjau-berkas { min-height: 0 !important; height: auto !important; max-height: 120px !important; flex: 0 0 auto !important; overflow-y: auto; }
 }
