@@ -23,14 +23,17 @@ export const SECTIONS = [
   {
     judul: 'Data Pinjaman',
     fields: [
+      { key: 'tujuan_penggunaan', label: 'Tujuan Penggunaan' },
       { key: 'jenis_akad', label: 'Jenis Akad', type: 'select', pilihan: JENIS_AKAD },
       { key: 'kantor_bayar', label: 'Kantor Bayar', type: 'select', pilihan: KANTOR_BAYAR },
-      { key: 'pembiayaan_sebelumnya', label: 'Pembiayaan Sebelumnya' },
+      { key: 'pembiayaan_sebelumnya', label: 'Pembiayaan Sebelumnya', readonly: 'sim_in_pembiayaan_sebelumnya' },
       { key: 'juru_bayar_awal', label: 'Juru Bayar Awal' },
       { key: 'juru_bayar_tujuan', label: 'Juru Bayar Tujuan' },
       { key: 'nomor_rekening_juru_bayar_tujuan', label: 'Nomor Rekening Juru Bayar Tujuan' },
+      { key: 'status_pembiayaan', label: 'Status Pembiayaan', readonly: 'sim_in_status_pembiayaan' },
       { key: 'tanggal_pelunasan', label: 'Tanggal Pelunasan', type: 'date' },
       { key: 'jenis_margin', label: 'Jenis Margin', type: 'select', pilihan: JENIS_MARGIN },
+      { key: 'koordinat', label: 'Koordinat', placeholder: '-6.9175, 107.6191', ambilGps: true },
     ],
   },
   {
@@ -54,8 +57,6 @@ export const SECTIONS = [
       { key: 'provinsi_ktp', label: 'Provinsi', type: 'select', pilihan: PROVINSI },
       { key: 'kabupaten_kota_ktp', label: 'Kabupaten/Kota' },
       { key: 'kode_pos_ktp', label: 'Kode Pos KTP' },
-      { key: 'latitude', label: 'Latitude' },
-      { key: 'longitude', label: 'Longitude' },
       { key: 'nama_ibu_kandung', label: 'Nama Ibu Kandung' },
     ],
   },

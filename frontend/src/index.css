@@ -95,7 +95,8 @@ select { background-color: var(--surface); color: var(--text); }
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-:where(input, select, textarea):focus-visible { outline-offset: 0; border-color: var(--focus); }
+/* Fokus kotak isian: ring di dalam kotak (inset), supaya tidak terpotong wadah yang overflow hidden. */
+:where(input, select, textarea):focus-visible { outline: none; border-color: var(--focus); box-shadow: inset 0 0 0 1px var(--focus); }
 .content:focus { outline: none; } /* target skip link, bukan elemen interaktif */
 
 .skip-link { position: absolute; left: 12px; top: -48px; z-index: 100; background: var(--surface); color: var(--green-dark);
@@ -296,6 +297,17 @@ td.wrap { white-space: normal; min-width: 220px; overflow-wrap: break-word; }
 
 /* Form panjang (mis. Daftar Bank) */
 .modal.wide { max-width: 860px; }
+/* Popup Daftar SLIK: sekitar 3/5 lebar layar, tinggi mengisi layar supaya pratinjau berkas setinggi mungkin.
+   Layar sempit memakai hampir seluruh lebar dan tinggi. */
+.modal.modal-slik { width: 60vw; max-width: none; height: calc(100vh - 32px); }
+.modal.modal-slik .modal-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.modal.modal-slik .slik-grid { flex: 1 1 auto; min-height: 0; }
+.modal.modal-slik .slik-pratinjau { min-height: 0; }
+.modal.modal-slik .slik-pratinjau iframe { flex: 1 1 auto; height: 100%; min-height: 0; }
+@media (max-width: 900px) {
+  .modal.modal-slik { width: 96vw; }
+  .modal.modal-slik .slik-pratinjau { min-height: 60vh; }
+}
 .form-section { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
 .form-section.cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px 16px; }
 .form-section legend { font-weight: 700; color: var(--green-dark); padding: 0 0 6px; margin-bottom: 10px; font-size: .82rem;
@@ -809,7 +821,35 @@ table.tabel-periode th.actions-col, table.tabel-periode td.actions-col { width: 
 
 /* Form Pengajuan Pinjaman: alamat (textarea) memanjang satu baris penuh. */
 .form-section.cols label.penuh { grid-column: 1 / -1; }
+/* Pesan, catatan, dan label yang harus memanjang satu baris penuh di dalam form-section.cols (mis. Tambah Role). */
+.form-section.cols > .penuh { grid-column: 1 / -1; }
 .form-section textarea { padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius); resize: vertical; min-height: 60px; font: inherit; }
+
+/* Isian form modern (fieldset .form-section, mis. Form Pengajuan): label di atas kotak, rata kiri,
+   kotak seragam (tinggi 38px, sudut --radius, garis 1px). */
+.form-section.cols > label {
+  display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 6px;
+  min-width: 0; font-size: .88rem; font-weight: 500; color: var(--text);
+}
+.form-section.cols > label > span { overflow-wrap: anywhere; }
+.form-section.cols > label > input, .form-section.cols > label > select, .form-section.cols > label > textarea {
+  width: 100%; min-width: 0; min-height: 38px; padding: 8px 12px; border: 1px solid var(--border-strong);
+  border-radius: var(--radius); background: var(--surface); color: var(--text); font: inherit; font-weight: 400;
+  transition: border-color var(--dur-cepat) var(--ease-standar), background-color var(--dur-cepat) var(--ease-standar);
+}
+.form-section.cols > label > textarea { min-height: 60px; resize: vertical; }
+.form-section.cols > label > input:hover:not(:disabled):not([readonly]),
+.form-section.cols > label > select:hover:not(:disabled),
+.form-section.cols > label > textarea:hover:not(:disabled):not([readonly]) { border-color: #aeb7c0; }
+.form-section.cols > label > input:focus-visible, .form-section.cols > label > select:focus-visible,
+.form-section.cols > label > textarea:focus-visible { border-color: var(--focus); box-shadow: inset 0 0 0 1px var(--focus); }
+/* Isian baca-saja (readonly) dan nonaktif: abu-abu, tidak bisa diubah. */
+.form-section.cols > label > input[readonly], .form-section.cols > label > textarea[readonly] {
+  background: var(--surface-alt); color: var(--muted); cursor: default;
+}
+.form-section.cols > label > input:disabled, .form-section.cols > label > select:disabled,
+.form-section.cols > label > textarea:disabled { background: #f2f4f5; color: var(--muted); cursor: not-allowed; }
+.form-section.cols > label > input[aria-invalid='true'], .form-section.cols > label > textarea[aria-invalid='true'] { border-color: var(--danger); }
 
 /* Form Pengajuan: judul tabel hasil simulasi (hanya baca). */
 .hasil-judul { font-weight: 700; color: var(--green-dark); margin-bottom: 8px; }
@@ -823,3 +863,21 @@ table.tabel-periode th.actions-col, table.tabel-periode td.actions-col { width: 
 .terima-dua > div:last-child { justify-content: flex-end; }
 .terima-dua .acct { min-width: 0; gap: 8px; justify-content: flex-start; }
 .terima-dua strong { font-size: 1.5rem; }
+
+/* Form Pengajuan (popup Lengkapi dan halaman): dua kolom, kiri tab dan isian, kanan pratinjau berkas. */
+.form-dua-kolom { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: stretch; margin: 0; }
+.kolom-kiri { min-width: 0; }
+.pratinjau-berkas { min-width: 0; min-height: 60vh; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-alt); overflow: hidden; }
+.pratinjau-berkas iframe, .pratinjau-berkas video { flex: 1 1 auto; width: 100%; height: 100%; min-height: 0; border: 0; background: var(--surface); }
+.pratinjau-kosong { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: 16px; text-align: center; }
+/* Popup Lengkapi Pengajuan: lebar 3/5 layar, tinggi mengisi layar supaya pratinjau setinggi mungkin. */
+.modal.modal-lengkapi { width: 60vw; max-width: none; height: calc(100vh - 32px); }
+.modal.modal-lengkapi .modal-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.modal.modal-lengkapi .form-dua-kolom { flex: 1 1 auto; min-height: 0; }
+.modal.modal-lengkapi .kolom-kiri { min-height: 0; overflow-y: auto; }
+.modal.modal-lengkapi .pratinjau-berkas { min-height: 0; }
+@media (max-width: 900px) {
+  .form-dua-kolom { grid-template-columns: minmax(0, 1fr); }
+  .modal.modal-lengkapi { width: 96vw; }
+  .modal.modal-lengkapi .pratinjau-berkas { min-height: 60vh; }
+}

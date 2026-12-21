@@ -30,9 +30,9 @@ export const MENU = [
       { key: 'ringkasan', label: 'Ringkasan', tebakan: true },
       { key: 'kinerja-cabang', label: 'Kinerja Cabang', tebakan: true },
       { key: 'dashboard-keuangan', label: 'Dashboard Keuangan' },
-      { key: 'dashboard-sdm', label: 'Dashboard SDM', page: 'dashboard-sdm', tebakan: true },
+      { key: 'dashboard-sdm', label: 'Dashboard SDM', page: 'dashboard-sdm' },
       { key: 'dashboard-pembiayaan', label: 'Dashboard Pembiayaan', tebakan: true },
-      { key: 'dashboard-operasional', label: 'Dashboard Operasional', tebakan: true },
+      { key: 'dashboard-operasional', label: 'Dashboard Operasional', page: 'dashboard-operasional' },
     ],
   },
   {
@@ -64,10 +64,13 @@ export const MENU = [
   },
   {
     key: 'pembiayaan',
-    label: 'Pembiayaan',
+    label: 'Bank',
     icon: 'pembiayaan',
     submenus: [
       { key: 'pengajuan', label: 'Pengajuan Pembiayaan', tebakan: true },
+      { key: 'daftar-slik', label: 'Daftar SLIK', page: 'daftar-slik' },
+      { key: 'slik-ditolak', label: 'Daftar SLIK Ditolak', page: 'slik-ditolak' },
+      { key: 'approval-ditolak', label: 'Approval Ditolak', page: 'approval-ditolak' },
       { key: 'daftar', label: 'Daftar Pembiayaan', tebakan: true },
       { key: 'angsuran', label: 'Angsuran', tebakan: true },
       { key: 'kolektibilitas', label: 'Kolektibilitas', tebakan: true },
@@ -79,8 +82,10 @@ export const MENU = [
     icon: 'pelayanan',
     submenus: [
       { key: 'simulasi-pinjaman', label: 'Simulasi Pinjaman', page: 'simulasi' },
-      { key: 'daftar-pengajuan', label: 'Daftar Pengajuan', table: 'pengajuan' },
       { key: 'form-pengajuan', label: 'Form Pengajuan Pinjaman', page: 'form-pengajuan' },
+      { key: 'daftar-pengajuan', label: 'Daftar Pengajuan', table: 'pengajuan' },
+      { key: 'pelengkapan-data-berkas', label: 'Pelengkapan Data / Berkas', page: 'pelengkapan' },
+      { key: 'pending-verifikasi', label: 'Pending Verifikasi', page: 'pending-verifikasi' },
     ],
   },
   {
@@ -88,10 +93,8 @@ export const MENU = [
     label: 'Operasional',
     icon: 'operasional',
     submenus: [
-      { key: 'data-cabang', label: 'Data Cabang', tebakan: true },
-      { key: 'data-anggota', label: 'Data Anggota', tebakan: true },
-      { key: 'simpanan', label: 'Simpanan', tebakan: true },
-      { key: 'inventaris', label: 'Inventaris', tebakan: true },
+      { key: 'daftar-verifikasi', label: 'Daftar Verifikasi', page: 'daftar-verifikasi' },
+      { key: 'daftar-komite', label: 'Daftar Komite', page: 'daftar-komite' },
     ],
   },
 ]

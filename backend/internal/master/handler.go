@@ -77,7 +77,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	case "roles":
 		sample = false
 		for _, x := range auth.Roles() {
-			rows = append(rows, Row{"kode": x.Kode, "prefix": x.Prefix, "nama": x.Nama, "deskripsi": x.Deskripsi, "akses": x.Akses, "kelola": x.Kelola, "tebakan": x.Tebakan})
+			rows = append(rows, Row{"kode": x.Kode, "prefix": x.Prefix, "nama": x.Nama, "deskripsi": x.Deskripsi, "akses": x.Akses, "kelola": x.Kelola, "tebakan": x.Tebakan, "kustom": x.Kustom})
 		}
 	case "sub-roles":
 		sample = false
@@ -96,6 +96,10 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+	}
+	if err := h.tambahNamaUnit(entity, rows); err != nil {
+		writeErr(w, err)
+		return
 	}
 	manage := auth.CanManageEntity(u, entity) && (entity == "users" || Editable(entity))
 	auth.WriteJSON(w, http.StatusOK, map[string]any{"rows": rows, "contoh": sample, "bisa_kelola": manage, "database": h.db})

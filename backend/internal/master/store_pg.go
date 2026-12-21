@@ -49,7 +49,11 @@ func (p *PGStore) List(entity string) ([]Row, error) {
 		for k, v := range r {
 			switch x := v.(type) {
 			case time.Time:
-				r[k] = x.Format("2006-01-02")
+				if k == "created_at" || waktuPenuh[k] {
+					r[k] = x.Format(time.RFC3339) // waktu pembuatan pengajuan memuat jam
+				} else {
+					r[k] = x.Format("2006-01-02")
+				}
 			case nil:
 				delete(r, k)
 			case []any:

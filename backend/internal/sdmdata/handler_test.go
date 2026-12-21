@@ -139,7 +139,7 @@ func testGajiAkses(t *testing.T, users auth.Users, store Store, mstore master.Re
 	}
 	expect(t, e.do("keu", "PUT", "/api/sdm/gaji/"+e.kode["keu"], `{"gaji_pokok":1}`), http.StatusForbidden, "keu ubah gaji")
 
-	rec := e.do("sdm1", "GET", "/api/sdm/gaji", "")
+	rec := e.do("msdm", "GET", "/api/sdm/gaji", "")
 	expect(t, rec, http.StatusOK, "admin sdm lihat gaji")
 	var list struct {
 		Rows []struct {
@@ -161,7 +161,7 @@ func testGajiAkses(t *testing.T, users auth.Users, store Store, mstore master.Re
 
 	body := `{"total":5750000,"pkwt_awal":"2026-01-01","pkwt_akhir":"2026-12-31"}`
 	expect(t, e.do("msdm", "PUT", "/api/sdm/gaji/"+e.kode["keu"], body), http.StatusOK, "manajer sdm ubah gaji (boleh)")
-	expect(t, e.do("sdm1", "PUT", "/api/sdm/gaji/"+e.kode["keu"], `{"total":-1}`), http.StatusBadRequest, "gaji negatif")
+	expect(t, e.do("msdm", "PUT", "/api/sdm/gaji/"+e.kode["keu"], `{"total":-1}`), http.StatusBadRequest, "gaji negatif")
 }
 
 func TestKeterlambatanAkses(t *testing.T) {
@@ -172,8 +172,8 @@ func testKeterlambatanAkses(t *testing.T, users auth.Users, store Store, mstore 
 	e := setup(t, users, store, mstore)
 	path := "/api/sdm/gaji/" + e.kode["keu"] + "/keterlambatan?periode=2026-12"
 	expect(t, e.do("keu", "GET", path, ""), http.StatusForbidden, "keu lihat keterlambatan")
-	expect(t, e.do("sdm1", "GET", "/api/sdm/gaji/"+e.kode["keu"]+"/keterlambatan?periode=2026-13", ""), http.StatusBadRequest, "periode salah")
-	rec := e.do("sdm1", "GET", path, "")
+	expect(t, e.do("msdm", "GET", "/api/sdm/gaji/"+e.kode["keu"]+"/keterlambatan?periode=2026-13", ""), http.StatusBadRequest, "periode salah")
+	rec := e.do("msdm", "GET", path, "")
 	expect(t, rec, http.StatusOK, "admin sdm lihat keterlambatan")
 	var hasil struct {
 		Dari            string `json:"dari"`

@@ -19,6 +19,12 @@ import SdmPeriodeGajiPage from './pages/SdmPeriodeGajiPage'
 import SdmIzinPage from './pages/SdmIzinPage'
 import SdmPerjadinPage from './pages/SdmPerjadinPage'
 import SdmLemburPage from './pages/SdmLemburPage'
+import DaftarSlikPage from './pages/DaftarSlikPage'
+import DaftarVerifikasiPage from './pages/DaftarVerifikasiPage'
+import DaftarKomitePage from './pages/DaftarKomitePage'
+import PelengkapanPage from './pages/PelengkapanPage'
+import PengajuanDitolakPage from './pages/PengajuanDitolakPage'
+import DashboardOperasionalPage from './pages/DashboardOperasionalPage'
 import SimulasiPage from './pages/SimulasiPage'
 import FormPengajuanPage from './pages/FormPengajuanPage'
 import TablePage from './pages/TablePage'
@@ -32,7 +38,7 @@ function Home() {
 // Membuka /menu langsung → submenu pertama yang boleh dibuka.
 function MenuHome({ menu }) {
   const { user } = useAuth()
-  const sub = menu.submenus.find((s) => canView(user, menu, s))
+  const sub = menu.submenus.find((s) => !s.aksi && canView(user, menu, s))
   return sub ? <Navigate to={pathOf(menu, sub)} replace /> : <NoAccess />
 }
 
@@ -49,6 +55,14 @@ function SubPage({ menu, sub }) {
   if (sub.page === 'sdm-izin') return <SdmIzinPage menu={menu} sub={sub} />
   if (sub.page === 'sdm-perjadin') return <SdmPerjadinPage menu={menu} sub={sub} />
   if (sub.page === 'sdm-lembur') return <SdmLemburPage menu={menu} sub={sub} />
+  if (sub.page === 'daftar-slik') return <DaftarSlikPage menu={menu} sub={sub} />
+  if (sub.page === 'daftar-verifikasi') return <DaftarVerifikasiPage menu={menu} sub={sub} />
+  if (sub.page === 'daftar-komite') return <DaftarKomitePage menu={menu} sub={sub} />
+  if (sub.page === 'pelengkapan') return <PelengkapanPage menu={menu} sub={sub} />
+  if (sub.page === 'slik-ditolak') return <PengajuanDitolakPage menu={menu} sub={sub} tahap="slik" />
+  if (sub.page === 'approval-ditolak') return <PengajuanDitolakPage menu={menu} sub={sub} tahap="approval" />
+  if (sub.page === 'pending-verifikasi') return <PengajuanDitolakPage menu={menu} sub={sub} tahap="pending" />
+  if (sub.page === 'dashboard-operasional') return <DashboardOperasionalPage menu={menu} sub={sub} />
   if (sub.page === 'sdm-gaji') return <SdmGajiPage menu={menu} sub={sub} />
   if (sub.page === 'sdm-periode-gaji') return <SdmPeriodeGajiPage menu={menu} sub={sub} />
   if (sub.page === 'slip-saya') return <SlipSayaPage menu={menu} sub={sub} />
@@ -73,7 +87,7 @@ export default function App() {
             <Route path="/tanpa-akses" element={<NoAccess />} />
             {MENU.map((menu) => [
               <Route key={menu.key} path={`/${menu.key}`} element={<MenuHome menu={menu} />} />,
-              ...menu.submenus.map((sub) => (
+              ...menu.submenus.filter((sub) => !sub.aksi).map((sub) => (
                 <Route
                   key={`${menu.key}-${sub.key}`}
                   path={pathOf(menu, sub)}

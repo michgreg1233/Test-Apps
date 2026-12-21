@@ -26,10 +26,12 @@ var IzinKelola = []struct{ Kode, Label string }{
 	{"unit-pelayanan", "Kelola Daftar Unit Pelayanan"},
 	{"mitra", "Kelola Daftar Mitra"},
 	{"account-officer", "Kelola Daftar Account Officer"},
+	{"verifikasi-periksa", "Periksa pengajuan di Daftar Verifikasi"},
+	{"verifikasi-setujui", "Setujui pengajuan di Daftar Verifikasi"},
 }
 
 // roleBolehGaji: role yang boleh mengelola gaji (sama dengan aturan tanpaGaji).
-var roleBolehGaji = map[string]bool{RoleAdmin: true, "ADMIN_SDM": true, "MANAJER_SDM": true, "ADMIN_SDM_SARANA": true, "MANAGER_SDM_SARANA": true}
+var roleBolehGaji = map[string]bool{RoleAdmin: true, "MANAJER_SDM": true, "MANAGER_SDM_SARANA": true, "MANAGER_KEUANGAN": true}
 
 var (
 	izinUserMu     sync.RWMutex

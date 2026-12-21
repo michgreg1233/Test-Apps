@@ -7,6 +7,7 @@ import HasilTabel from '../components/HasilTabel'
 import CetakSimulasi from '../components/CetakSimulasi'
 import InputTanggal from '../components/InputTanggal'
 import { formatRupiah } from '../format.jsx'
+import { snapshotSimulasi } from '../simSnapshot'
 
 // Tenor rekomendasi per produk: bulan dari tanggal input ke tanggal usia lunas produk,
 // dibatasi maks tenor produk. 0 bila usia masuk belum terpenuhi. Sama dengan TenorRekomendasi di server.
@@ -165,7 +166,7 @@ export default function SimulasiPage({ menu, sub }) {
       jenis_akad: 'Konven',
       jenis_margin: 'Anuitas',
     }
-    navigate(`/${menu.key}/form-pengajuan`, { state: { snapshot: { hasil: tampil, prefill } } })
+    navigate(`/${menu.key}/form-pengajuan`, { state: { snapshot: { hasil: tampil, prefill: { ...prefill, ...snapshotSimulasi(tampil) } } } })
   }
 
   const eksporPdf = () => {

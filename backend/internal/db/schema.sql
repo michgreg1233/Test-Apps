@@ -225,6 +225,125 @@ ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS tanggal_lahir_pasangan DATE;
 ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS tanggal_skep DATE;
 ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS tmt_pensiun DATE;
 
+-- Tahap 1: Pengecekan SLIK (Daftar Slik) dan riwayat task pinjaman (Mich, 2026-12-19).
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS tanggal_akad DATE;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS tujuan_penggunaan TEXT;
+-- Waktu pembuatan pengajuan (dengan jam). Baris lama diisi waktu migrasi ini dijalankan.
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT now();
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS task_aktif TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS status_task TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS tanggal_task_masuk TIMESTAMPTZ;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS status_slik TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS file_hasil_slik TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS keterangan_slik TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS slik_diperiksa_oleh TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS slik_diperiksa_pada TIMESTAMPTZ;
+-- Hasil simulasi disimpan di pengajuan sebagai kolom sim_ (Mich, 2026-12-19); daftar kolom sama dengan kolomSimulasi di internal/master/simulasi_pengajuan.go.
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_in_gaji_bersih TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_in_deviasi TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_in_extra_bop TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_in_pelunasan_take_over TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_in_potongan_dimuka TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_in_kantor_bayar_sebelum TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_in_sumber_dana TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_in_tenor TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_in_plafon TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_in_status_pembiayaan TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_in_pembiayaan_sebelumnya TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_bop_bank TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_deviasi TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_extra_bop TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_extra_bop_persen TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_total_bop TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_suku_bunga TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_rate_bank TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_angsuran TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_simpanan_koperasi TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_angsuran_net TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_baa TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_angsuran_eff TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_gaji_bersih TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_sisa_gaji TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_asuransi_persen TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_total_potongan TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_potongan_dimuka TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_angsuran_dimuka TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_pelunasan TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_terima_bersih TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_pencairan_tahap1 TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_pencairan_tahap2 TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_usia_tahun TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_usia_bulan TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_usia_hari TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_usia_masuk_tahun TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_usia_masuk_bulan TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_usia_masuk_hari TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_usia_lunas_tahun TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_usia_lunas_bulan TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_usia_lunas_hari TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_produk_dipakai_produk TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_produk_dipakai_usia_masuk TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_produk_dipakai_usia_lunas TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_produk_dipakai_maks_tenor TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_produk_dipakai_rate_cbd TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_produk_dipakai_rate_bank TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_produk_dipakai_asuransi TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_produk_dipakai_maks_plafon TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_produk_tersedia TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_potongan TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_peringatan TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_rekomendasi TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_bank_kode TEXT;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS sim_bank_nama TEXT;
+
+-- Daftar Verifikasi (Mich, 2026-12-19): '' = belum diambil verifikator; '1', '2', '3' = masuk tabel Verifikator N.
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS verifikator TEXT NOT NULL DEFAULT '';
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS verifikator_diambil_pada TIMESTAMPTZ;
+-- Setujui di Verifikator memasukkan pengajuan ke Daftar Komite (Mich, 2026-12-19). NULL = belum masuk Komite.
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS komite_masuk_pada TIMESTAMPTZ;
+-- Status di Daftar Komite: '' atau 'Ditolak' (Tolak, Mich 2026-12-19). Pengajuan tetap tampil di Komite.
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS komite_status TEXT NOT NULL DEFAULT '';
+-- Ditolak (Mich, 2026-12-21): '' atau 'verifikasi' (ditolak di tabel Verifikator) atau 'komite' (ditolak di Daftar Komite).
+-- Pengajuan yang ditolak tampil di Pending Verifikasi.
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS ditolak_tahap TEXT NOT NULL DEFAULT '';
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS ditolak_pada TIMESTAMPTZ;
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS ditolak_oleh TEXT NOT NULL DEFAULT '';
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS ditolak_catatan TEXT NOT NULL DEFAULT '';
+-- Riwayat tahap (Mich, 2026-12-21): satu tabel untuk semua tahap. Riwayat SLIK lama tetap di pengajuan.
+CREATE TABLE IF NOT EXISTS riwayat_tahap (
+    id             BIGSERIAL PRIMARY KEY,
+    pengajuan_kode TEXT NOT NULL,
+    tahap          TEXT NOT NULL,
+    aksi           TEXT NOT NULL,
+    pelaku         TEXT NOT NULL DEFAULT '',
+    catatan        TEXT NOT NULL DEFAULT '',
+    pada           TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS riwayat_tahap_pengajuan ON riwayat_tahap (pengajuan_kode, pada);
+-- Pelengkapan Data / Berkas (Mich, 2026-12-19): pengajuan parkir di sini sampai di-Approve.
+-- Approve mengirim pengajuan ke Daftar SLIK dan Daftar Verifikasi sekaligus. NULL = belum di-Approve.
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS lengkap_pada TIMESTAMPTZ;
+-- Pengajuan lama (sebelum Pelengkapan ada) dianggap sudah lengkap, supaya tetap tampil. Hanya sekali.
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM data_impor WHERE kunci = 'lengkap_pada_awal') THEN
+        UPDATE pengajuan SET lengkap_pada = created_at WHERE lengkap_pada IS NULL;
+        INSERT INTO data_impor (kunci) VALUES ('lengkap_pada_awal');
+    END IF;
+END $$;
+
+CREATE TABLE IF NOT EXISTS pengajuan_task (
+    id            BIGSERIAL PRIMARY KEY,
+    pengajuan_kode TEXT NOT NULL REFERENCES pengajuan(kode) ON DELETE CASCADE,
+    task_action   TEXT NOT NULL,
+    task_name     TEXT NOT NULL,
+    entered_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    completed_at  TIMESTAMPTZ,
+    status        TEXT,
+    note          TEXT,
+    pemeriksa     TEXT
+);
+
 CREATE TABLE IF NOT EXISTS mitra (
     kode     TEXT PRIMARY KEY,
     nama     TEXT NOT NULL,
@@ -348,6 +467,15 @@ CREATE TABLE IF NOT EXISTS user_izin (
     username TEXT PRIMARY KEY REFERENCES users(username) ON DELETE CASCADE,
     izin     TEXT[] NOT NULL,
     diubah   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+-- Role buatan (Daftar Role › Tambah Role, 2026-12-19). Hak akses awal disalin dari role lain; perubahannya di role_akses.
+CREATE TABLE IF NOT EXISTS role_kustom (
+    kode       TEXT PRIMARY KEY,
+    nama       TEXT NOT NULL,
+    prefix     TEXT NOT NULL UNIQUE,
+    deskripsi  TEXT NOT NULL DEFAULT '',
+    akses      TEXT[] NOT NULL,
+    dibuat     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 UPDATE role_akses SET kode = 'ASDIR' WHERE kode = 'ADMIN' AND NOT EXISTS (SELECT 1 FROM role_akses WHERE kode = 'ASDIR');
 

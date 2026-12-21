@@ -21,6 +21,8 @@ func setupBerkas(t *testing.T) (*http.ServeMux, map[string]*http.Cookie) {
 	users.Create("admin", "rahasia1", "Admin", auth.RoleAdmin)
 	users.Create("abs1", "rahasia1", "Admin Bisnis", "ADMIN_BISNIS")
 	users.Create("keu", "rahasia1", "Keu", "KEUANGAN")
+	users.Create("bank", "rahasia1", "Admin Bank", "ADMIN_BANK")
+	users.Create("ubank", "rahasia1", "User Bank", "USER_BANK")
 	h := auth.NewHandler(users, auth.NewManager("s", time.Hour, false))
 	mh := NewHandler(users, NewStore())
 	mux := http.NewServeMux()
@@ -32,8 +34,12 @@ func setupBerkas(t *testing.T) (*http.ServeMux, map[string]*http.Cookie) {
 	mux.Handle("GET /api/master/pengajuan/{kode}/berkas", h.Protect(http.HandlerFunc(mh.ListBerkas)))
 	mux.Handle("PUT /api/master/pengajuan/{kode}/berkas/{jenis}", h.Protect(http.HandlerFunc(mh.UploadBerkas)))
 	mux.Handle("GET /api/master/pengajuan/{kode}/berkas/{jenis}", h.Protect(http.HandlerFunc(mh.GetBerkas)))
+	mux.Handle("DELETE /api/master/pengajuan/{kode}/berkas/{jenis}", h.Protect(http.HandlerFunc(mh.HapusBerkas)))
+	mux.Handle("GET /api/slik/pengajuan", h.Protect(http.HandlerFunc(mh.DaftarSlik)))
+	mux.Handle("PUT /api/slik/pengajuan/{kode}", h.Protect(http.HandlerFunc(mh.SimpanSlik)))
+	mux.Handle("POST /api/pelengkapan/{kode}/approve", h.Protect(http.HandlerFunc(mh.ApprovePelengkapan)))
 	cookies := map[string]*http.Cookie{}
-	for _, u := range []string{"admin", "abs1", "keu"} {
+	for _, u := range []string{"admin", "abs1", "keu", "bank", "ubank"} {
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequest("POST", "/api/login", strings.NewReader(`{"username":"`+u+`","password":"rahasia1"}`)))
 		cookies[u] = rec.Result().Cookies()[0]
@@ -111,6 +117,53 @@ func TestBerkasPengajuan(t *testing.T) {
 	}
 }
 
+// Admin Bank hanya boleh membuka dan mengunggah berkas SLIK, bukan berkas pengajuan atau video.
+func TestBerkasSlikUntukAdminBank(t *testing.T) {
+	mux, c := setupBerkas(t)
+	rec := do(mux, c["admin"], "POST", "/api/master/pengajuan", `{"nopen":"123","nama_pensiunan":"Siti"}`)
+	kode := regexp.MustCompile(`"kode":"(PGJ-[0-9]+)"`).FindStringSubmatch(rec.Body.String())
+	if kode == nil {
+		t.Fatalf("kode pengajuan tidak ada: %s", rec.Body)
+	}
+	base := "/api/master/pengajuan/" + kode[1] + "/berkas/"
+	if r := unggah(mux, c["abs1"], base+"slik", "slik.pdf", pdfContoh); r.Code != 200 {
+		t.Fatalf("unggah SLIK oleh ABS harus 200, dapat %d", r.Code)
+	}
+	if r := unggah(mux, c["abs1"], base+"wawancara", "wawancara.mp4", mp4Contoh); r.Code != 200 {
+		t.Fatalf("unggah video oleh ABS harus 200, dapat %d", r.Code)
+	}
+
+	if r := do(mux, c["bank"], "GET", base+"slik", ""); r.Code != 200 {
+		t.Errorf("Admin Bank harus bisa membuka berkas SLIK, dapat %d", r.Code)
+	}
+	if r := unggah(mux, c["bank"], base+"slik", "slik.pdf", pdfContoh); r.Code != 200 {
+		t.Errorf("Admin Bank harus bisa mengunggah berkas SLIK, dapat %d", r.Code)
+	}
+	if r := do(mux, c["bank"], "GET", base+"wawancara", ""); r.Code != 403 {
+		t.Errorf("Admin Bank tidak boleh membuka video wawancara, dapat %d", r.Code)
+	}
+	if r := unggah(mux, c["bank"], base+"pengajuan", "pengajuan.pdf", pdfContoh); r.Code != 403 {
+		t.Errorf("Admin Bank tidak boleh mengunggah berkas pengajuan, dapat %d", r.Code)
+	}
+	list := do(mux, c["bank"], "GET", "/api/master/pengajuan/"+kode[1]+"/berkas", "")
+	if list.Code != 200 || !strings.Contains(list.Body.String(), `"slik"`) || strings.Contains(list.Body.String(), `"wawancara"`) {
+		t.Errorf("daftar berkas untuk Admin Bank hanya boleh memuat slik: %d %s", list.Code, list.Body)
+	}
+	if r := do(mux, c["keu"], "GET", base+"slik", ""); r.Code != 403 {
+		t.Errorf("KEUANGAN tidak boleh membuka berkas SLIK, dapat %d", r.Code)
+	}
+	// User Bank juga boleh membuka dan mengunggah berkas SLIK (keputusan Mich, 2026-12-19).
+	if r := do(mux, c["ubank"], "GET", base+"slik", ""); r.Code != 200 {
+		t.Errorf("User Bank harus bisa membuka berkas SLIK, dapat %d", r.Code)
+	}
+	if r := unggah(mux, c["ubank"], base+"slik", "slik.pdf", pdfContoh); r.Code != 200 {
+		t.Errorf("User Bank harus bisa mengunggah berkas SLIK, dapat %d", r.Code)
+	}
+	if r := do(mux, c["ubank"], "GET", base+"wawancara", ""); r.Code != 403 {
+		t.Errorf("User Bank tidak boleh membuka video wawancara, dapat %d", r.Code)
+	}
+}
+
 func TestPengajuanIsianFormPengajuan(t *testing.T) {
 	mux, c := setupBerkas(t)
 	rec := do(mux, c["admin"], "POST", "/api/master/pengajuan", `{"nopen":"123","nama_pensiunan":"Siti","jenis_pinjaman":"SK"}`)
@@ -139,5 +192,58 @@ func TestPengajuanIsianFormPengajuan(t *testing.T) {
 	opsi := do(mux, c["abs1"], "GET", "/api/pengajuan/opsi", "")
 	if opsi.Code != 200 || !strings.Contains(opsi.Body.String(), `"unit_pelayanan"`) {
 		t.Errorf("opsi form pengajuan harus 200: %d %s", opsi.Code, opsi.Body)
+	}
+}
+
+// Pratinjau berkas di iframe pada halaman yang sama harus boleh (X-Frame-Options SAMEORIGIN).
+// Header global tetap DENY untuk respons lain, jadi hanya berkas yang dilonggarkan.
+func TestBerkasBolehDiframeSatuAsal(t *testing.T) {
+	mux, c := setupBerkas(t)
+	rec := do(mux, c["admin"], "POST", "/api/master/pengajuan", `{"nopen":"888","nama_pensiunan":"Ina"}`)
+	kode := regexpKodePengajuan(t, rec.Body.String())
+	base := "/api/master/pengajuan/" + kode + "/berkas/"
+	unggah(mux, c["bank"], base+"slik", "slik.pdf", pdfContoh)
+	get := do(mux, c["bank"], "GET", base+"slik", "")
+	if get.Code != 200 {
+		t.Fatalf("unduh berkas harus 200, dapat %d", get.Code)
+	}
+	if h := get.Header().Get("X-Frame-Options"); h != "SAMEORIGIN" {
+		t.Errorf("berkas harus bisa ditampilkan di iframe satu asal (SAMEORIGIN), dapat %q", h)
+	}
+}
+
+// Hapus berkas: yang boleh mengunggah boleh menghapus. Setelah dihapus, berkas tidak bisa diunduh lagi.
+func TestHapusBerkas(t *testing.T) {
+	mux, c := setupBerkas(t)
+	rec := do(mux, c["admin"], "POST", "/api/master/pengajuan", `{"nopen":"901","nama_pensiunan":"Hapus"}`)
+	kode := regexpKodePengajuan(t, rec.Body.String())
+	base := "/api/master/pengajuan/" + kode + "/berkas/"
+	unggah(mux, c["abs1"], base+"pengajuan", "pengajuan.pdf", pdfContoh)
+
+	if r := do(mux, c["keu"], "DELETE", base+"pengajuan", ""); r.Code != 403 {
+		t.Errorf("KEUANGAN tidak boleh menghapus berkas pengajuan, dapat %d", r.Code)
+	}
+	if r := do(mux, c["abs1"], "DELETE", base+"pengajuan", ""); r.Code != 200 {
+		t.Fatalf("hapus berkas oleh ABS harus 200, dapat %d %s", r.Code, r.Body)
+	}
+	if r := do(mux, c["abs1"], "GET", base+"pengajuan", ""); r.Code != 404 {
+		t.Errorf("berkas yang sudah dihapus harus 404, dapat %d", r.Code)
+	}
+	if r := do(mux, c["abs1"], "DELETE", base+"pengajuan", ""); r.Code != 404 {
+		t.Errorf("menghapus berkas yang tidak ada harus 404, dapat %d", r.Code)
+	}
+}
+
+// Daftar berkas pengajuan memuat hasil_slik setelah file hasil diunggah (dari Daftar SLIK),
+// supaya tab Berkas di Lengkapi Pengajuan bisa menampilkannya.
+func TestDaftarBerkasMemuatHasilSlik(t *testing.T) {
+	mux, c := setupBerkas(t)
+	rec := do(mux, c["admin"], "POST", "/api/master/pengajuan", `{"nopen":"902","nama_pensiunan":"Hasil"}`)
+	kode := regexpKodePengajuan(t, rec.Body.String())
+	base := "/api/master/pengajuan/" + kode + "/berkas/"
+	unggah(mux, c["bank"], base+"hasil_slik", "hasil.pdf", pdfContoh)
+	list := do(mux, c["abs1"], "GET", "/api/master/pengajuan/"+kode+"/berkas", "")
+	if list.Code != 200 || !strings.Contains(list.Body.String(), `"hasil_slik":{"ada":true`) {
+		t.Errorf("daftar berkas harus memuat hasil_slik yang sudah diunggah: %d %s", list.Code, list.Body)
 	}
 }

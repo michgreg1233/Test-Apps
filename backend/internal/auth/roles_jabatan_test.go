@@ -18,10 +18,10 @@ func TestRoleJabatanUnik(t *testing.T) {
 	}
 }
 
-func TestGajiSdmSaranaHanyaManajerDanAdmin(t *testing.T) {
+func TestGajiSdmSaranaTanpaAdmin(t *testing.T) {
 	admin := User{Username: "ass", Role: "ADMIN_SDM_SARANA"}
-	if !CanView(admin, "sdm/gaji") {
-		t.Fatal("Admin SDM & Sarana harus bisa melihat gaji")
+	if CanView(admin, "sdm/gaji") {
+		t.Fatal("Admin SDM & Sarana tidak boleh melihat gaji (Mich, 2026-12-19)")
 	}
 	manajer := User{Username: "mss", Role: "MANAGER_SDM_SARANA"}
 	if !CanView(manajer, "sdm/gaji") {

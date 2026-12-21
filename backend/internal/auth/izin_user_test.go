@@ -35,8 +35,11 @@ func TestIzinGajiHanyaAdminSDM(t *testing.T) {
 	if CanManageEntity(User{Username: nama, Role: "SDM"}, "gaji") {
 		t.Fatal("izin gaji tidak boleh diberikan kepada staf SDM")
 	}
-	if !CanManageEntity(User{Username: nama, Role: "ADMIN_SDM"}, "gaji") {
-		t.Fatal("Admin SDM harus bisa kelola gaji")
+	if CanManageEntity(User{Username: nama, Role: "ADMIN_SDM"}, "gaji") {
+		t.Fatal("Admin SDM tidak boleh kelola gaji (Mich, 2026-12-19)")
+	}
+	if !CanManageEntity(User{Username: nama, Role: "MANAJER_SDM"}, "gaji") {
+		t.Fatal("Manajer SDM harus bisa kelola gaji")
 	}
 }
 

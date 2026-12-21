@@ -31,7 +31,7 @@ func testPeriodeGajiAkses(t *testing.T, users auth.Users, store Store, mstore ma
 	for _, u := range []string{"keu", "mgr"} {
 		expect(t, e.do(u, "GET", "/api/sdm/periode-gaji?periode=2026-12", ""), http.StatusForbidden, u+" lihat periode gaji")
 	}
-	expect(t, e.do("sdm1", "GET", "/api/sdm/periode-gaji?periode=2026-12", ""), http.StatusOK, "admin sdm lihat periode")
+	expect(t, e.do("sdm1", "GET", "/api/sdm/periode-gaji?periode=2026-12", ""), http.StatusForbidden, "admin sdm tidak boleh lihat periode gaji (Mich, 2026-12-19)")
 	expect(t, e.do("msdm", "GET", "/api/sdm/periode-gaji?periode=2026-12", ""), http.StatusOK, "manajer sdm lihat periode (boleh)")
 	expect(t, e.do("keu", "PUT", "/api/sdm/periode-gaji/"+e.kode["keu"]+"?periode=2026-12", `{"bonus":1}`), http.StatusForbidden, "keu ubah periode")
 }
@@ -44,16 +44,16 @@ func testPeriodeGajiHitung(t *testing.T, users auth.Users, store Store, mstore m
 	e := setup(t, users, store, mstore)
 	bukaPeriodeGaji(t, e, `{"tahun":2026,"bulan":12}`)
 	budi := e.kode["keu"]
-	expect(t, e.do("sdm1", "PUT", "/api/sdm/gaji/"+budi, `{"total":5500000}`), http.StatusOK, "set gaji")
+	expect(t, e.do("msdm", "PUT", "/api/sdm/gaji/"+budi, `{"total":5500000}`), http.StatusOK, "set gaji")
 
 	// Kesalahan isian ditolak.
-	expect(t, e.do("sdm1", "GET", "/api/sdm/periode-gaji?periode=2026-13", ""), http.StatusBadRequest, "periode salah")
-	expect(t, e.do("sdm1", "PUT", "/api/sdm/periode-gaji/KRY-999?periode=2026-12", `{"bonus":1}`), http.StatusNotFound, "karyawan tidak ada")
+	expect(t, e.do("msdm", "GET", "/api/sdm/periode-gaji?periode=2026-13", ""), http.StatusBadRequest, "periode salah")
+	expect(t, e.do("msdm", "PUT", "/api/sdm/periode-gaji/KRY-999?periode=2026-12", `{"bonus":1}`), http.StatusNotFound, "karyawan tidak ada")
 
-	expect(t, e.do("sdm1", "PUT", "/api/sdm/periode-gaji/"+budi+"?periode=2026-12",
+	expect(t, e.do("msdm", "PUT", "/api/sdm/periode-gaji/"+budi+"?periode=2026-12",
 		`{"bonus":200000,"lembur":100000,"potongan":300000}`), http.StatusOK, "simpan tambahan")
 
-	rec := e.do("sdm1", "GET", "/api/sdm/periode-gaji?periode=2026-12", "")
+	rec := e.do("msdm", "GET", "/api/sdm/periode-gaji?periode=2026-12", "")
 	expect(t, rec, http.StatusOK, "lihat periode")
 	var out struct {
 		Rows []struct {
@@ -86,7 +86,7 @@ func testPeriodeGajiHitung(t *testing.T, users auth.Users, store Store, mstore m
 
 	// Periode lain tidak ikut berubah: bonus, lembur, potongan kosong.
 	bukaPeriodeGaji(t, e, `{"tahun":2027,"bulan":1}`)
-	rec = e.do("sdm1", "GET", "/api/sdm/periode-gaji?periode=2027-01", "")
+	rec = e.do("msdm", "GET", "/api/sdm/periode-gaji?periode=2027-01", "")
 	expect(t, rec, http.StatusOK, "lihat periode lain")
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
 		t.Fatal(err)
@@ -124,7 +124,7 @@ func testPeriodeGajiTerlambat(t *testing.T, users auth.Users, store Store, mstor
 	e := setup(t, users, store, mstore)
 	bukaPeriodeGaji(t, e, `{"tahun":2026,"bulan":12}`)
 	budi, siti := e.kode["keu"], e.kode["siti"]
-	expect(t, e.do("sdm1", "PUT", "/api/sdm/gaji/"+budi, `{"total":5500000}`), http.StatusOK, "set gaji budi")
+	expect(t, e.do("msdm", "PUT", "/api/sdm/gaji/"+budi, `{"total":5500000}`), http.StatusOK, "set gaji budi")
 	// Budi terlambat 4 kali, Siti 3 kali, pada Desember 2026. Siti tidak dipotong.
 	for i, tgl := range []string{"2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"} {
 		if err := e.absen.Masuk(absensi.Record{Karyawan: budi, Tanggal: tgl, Terlambat: true}); err != nil {
@@ -137,7 +137,7 @@ func testPeriodeGajiTerlambat(t *testing.T, users auth.Users, store Store, mstor
 			t.Fatal(err)
 		}
 	}
-	rec := e.do("sdm1", "GET", "/api/sdm/periode-gaji?periode=2026-12", "")
+	rec := e.do("msdm", "GET", "/api/sdm/periode-gaji?periode=2026-12", "")
 	expect(t, rec, http.StatusOK, "lihat periode")
 	var out struct {
 		Rows []struct {
@@ -180,10 +180,10 @@ func testPeriodeGajiMinus(t *testing.T, users auth.Users, store Store, mstore ma
 	e := setup(t, users, store, mstore)
 	bukaPeriodeGaji(t, e, `{"tahun":2026,"bulan":12}`)
 	budi := e.kode["keu"]
-	expect(t, e.do("sdm1", "PUT", "/api/sdm/gaji/"+budi, `{"total":5500000}`), http.StatusOK, "set gaji")
-	expect(t, e.do("sdm1", "PUT", "/api/sdm/periode-gaji/"+budi+"?periode=2026-12",
+	expect(t, e.do("msdm", "PUT", "/api/sdm/gaji/"+budi, `{"total":5500000}`), http.StatusOK, "set gaji")
+	expect(t, e.do("msdm", "PUT", "/api/sdm/periode-gaji/"+budi+"?periode=2026-12",
 		`{"bonus":-100000,"lembur":0,"potongan":-50000}`), http.StatusOK, "simpan minus")
-	rec := e.do("sdm1", "GET", "/api/sdm/periode-gaji?periode=2026-12", "")
+	rec := e.do("msdm", "GET", "/api/sdm/periode-gaji?periode=2026-12", "")
 	expect(t, rec, http.StatusOK, "lihat periode")
 	var out struct {
 		Rows []struct {
@@ -227,7 +227,7 @@ func TestBagikanTotal(t *testing.T) {
 // bukaPeriodeGaji membuat periode di daftar periode gaji (wajib sebelum periode bisa diisi).
 func bukaPeriodeGaji(t *testing.T, e env, body string) {
 	t.Helper()
-	expect(t, e.do("sdm1", "POST", "/api/sdm/periode", body), http.StatusOK, "buat periode "+body)
+	expect(t, e.do("msdm", "POST", "/api/sdm/periode", body), http.StatusOK, "buat periode "+body)
 }
 
 func TestGajiBersihLengkap(t *testing.T) {
@@ -254,13 +254,13 @@ func testPeriodeGajiTunjanganPotongan(t *testing.T, users auth.Users, store Stor
 	e := setup(t, users, store, mstore)
 	bukaPeriodeGaji(t, e, `{"tahun":2026,"bulan":12}`)
 	budi := e.kode["keu"]
-	expect(t, e.do("sdm1", "PUT", "/api/sdm/gaji/"+budi, `{"total":5500000}`), http.StatusOK, "set gaji")
-	expect(t, e.do("sdm1", "PUT", "/api/sdm/periode-gaji/"+budi+"?periode=2026-12", `{"pph":-1}`), http.StatusBadRequest, "pph negatif ditolak")
-	expect(t, e.do("sdm1", "PUT", "/api/sdm/periode-gaji/"+budi+"?periode=2026-12",
+	expect(t, e.do("msdm", "PUT", "/api/sdm/gaji/"+budi, `{"total":5500000}`), http.StatusOK, "set gaji")
+	expect(t, e.do("msdm", "PUT", "/api/sdm/periode-gaji/"+budi+"?periode=2026-12", `{"pph":-1}`), http.StatusBadRequest, "pph negatif ditolak")
+	expect(t, e.do("msdm", "PUT", "/api/sdm/periode-gaji/"+budi+"?periode=2026-12",
 		`{"tunj_komunikasi":150000,"bpjs_kesehatan":100000,"bpjs_ketenagakerjaan":200000,"pph":250000,"iuran":50000,"potongan_pinjaman":150000}`),
 		http.StatusOK, "simpan tunjangan dan potongan")
 
-	rec := e.do("sdm1", "GET", "/api/sdm/periode-gaji?periode=2026-12", "")
+	rec := e.do("msdm", "GET", "/api/sdm/periode-gaji?periode=2026-12", "")
 	expect(t, rec, http.StatusOK, "lihat periode")
 	var out struct {
 		Rows []struct {

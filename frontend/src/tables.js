@@ -66,7 +66,7 @@ export const TABLES = {
   pengajuan: [
     { key: 'kode', label: 'Kode' },
     { key: 'nopen', label: 'Nopen' },
-    { key: 'nama_pensiunan', label: 'Nama Pensiunan' },
+    { key: 'nama_ktp', label: 'Nama Debitur' }, // sama dengan Nama Sesuai KTP di form pengajuan
     { key: 'nik_ktp', label: 'NIK KTP' },
     { key: 'jenis_akad', label: 'Jenis Akad' },
     { key: 'jenis_margin', label: 'Jenis Margin' },
@@ -77,7 +77,7 @@ export const TABLES = {
     { key: 'plafon', label: 'Plafon', type: 'rupiah' },
     { key: 'angsuran', label: 'Angsuran', type: 'rupiah' },
     { key: 'terima_bersih', label: 'Total Pencairan', type: 'rupiah' },
-    { key: 'unit_pelayanan', label: 'Unit Pelayanan' },
+    { key: 'unit_pelayanan_nama', label: 'Unit Pelayanan' },
     { key: 'ao', label: 'Nama AO' },
     { key: 'status', label: 'Status' },
     { key: 'dibuat_oleh', label: 'Dibuat Oleh' },
@@ -90,7 +90,7 @@ export const TABLES = {
     { key: 'divisi', label: 'Divisi' },
     { key: 'penempatan', label: 'Penempatan' },
     { key: 'status_kerja', label: 'Status Kerja' },
-    { key: 'unit', label: 'Unit Pelayanan' },
+    { key: 'unit_nama', label: 'Unit Pelayanan' },
     { key: 'akun', label: 'Akun Login' },
     { key: 'tanggal_masuk', label: 'Tanggal Masuk', type: 'date' },
     { key: 'telepon', label: 'Telepon' },
@@ -99,7 +99,7 @@ export const TABLES = {
   'account-officer': [
     { key: 'kode', label: 'Kode AO' },
     { key: 'nama', label: 'Nama' },
-    { key: 'unit', label: 'Unit Pelayanan' },
+    { key: 'unit_nama', label: 'Unit Pelayanan' },
     { key: 'telepon', label: 'Telepon' },
     { key: 'jumlah_nasabah', label: 'Jumlah Nasabah', type: 'number' },
     status,

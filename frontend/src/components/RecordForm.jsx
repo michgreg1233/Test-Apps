@@ -34,7 +34,13 @@ export default function RecordForm({ entity, form, row, onClose, onSaved }) {
           .master(f.ref)
           .then((d) => {
             if (!alive) return
-            const opts = d.rows.map((r) => ({ value: r[f.refValue || 'kode'], label: optionLabel(r) }))
+            // Dropdown role menampilkan "Nama Role (Awalan Kode User)", misalnya "Staff Verifikator (SVF)".
+            // Sub-role tidak punya awalan, jadi hanya namanya.
+            const labelRole = (r) => (r.prefix ? `${r.nama} (${r.prefix})` : r.nama)
+            const opts = d.rows.map((r) => ({
+              value: r[f.refValue || 'kode'],
+              label: f.ref === 'roles' ? labelRole(r) : f.ref === 'sub-roles' ? r.nama : optionLabel(r),
+            }))
             setOptions((o) => ({ ...o, [f.key]: opts }))
           })
           .catch((e) => alive && setError(`Gagal memuat pilihan ${f.label}: ${e.message}`)),

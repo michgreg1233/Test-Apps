@@ -1,3 +1,8 @@
+// Aksi POST dengan catatan wajib di body (JSON { catatan }).
+function kirimCatatan(path, catatan) {
+  return request(path, { method: 'POST', body: JSON.stringify({ catatan }) })
+}
+
 async function request(path, options = {}) {
   const res = await fetch(path, {
     credentials: 'same-origin',
@@ -29,8 +34,12 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
+  // Daftar Role: tambah role buatan (hak akses disalin dari role lain) dan hapus role buatan.
+  buatRole: (data) => request('/api/roles', { method: 'POST', body: JSON.stringify(data) }),
+  hapusRole: (kode) => request(`/api/roles/${enc(kode)}`, { method: 'DELETE' }),
   setRoleAkses: (kode, akses) =>
     request(`/api/roles/${enc(kode)}/akses`, { method: 'PUT', body: JSON.stringify({ akses }) }),
+  ubahDetailRole: (kode, data) => request(`/api/roles/${enc(kode)}/detail`, { method: 'PUT', body: JSON.stringify(data) }),
   getUserAkses: (username) => request(`/api/users/${enc(username)}/akses`),
   setUserAkses: (username, akses) =>
     request(`/api/users/${enc(username)}/akses`, { method: 'PUT', body: JSON.stringify({ akses }) }),
@@ -53,7 +62,49 @@ export const api = {
     // headers kosong: biar browser mengisi Content-Type multipart beserta batasnya.
     return request(`/api/master/pengajuan/${enc(kode)}/berkas/${enc(jenis)}`, { method: 'PUT', body: fd, headers: {} })
   },
+  // Tambah Berkas Baru: selalu membuat entri baru (tidak menimpa berkas yang ada). Nama = nama file asli.
+  unggahBerkasTambahan: (kode, file) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    return request(`/api/master/pengajuan/${enc(kode)}/berkas-tambahan`, { method: 'POST', body: fd, headers: {} })
+  },
   berkasUrl: (kode, jenis) => `/api/master/pengajuan/${enc(kode)}/berkas/${enc(jenis)}`,
+  // Daftar SLIK: pengajuan yang belum punya hasil SLIK, dan simpan hasil Pass atau Reject.
+  // Unduh berkas sebagai blob lewat fetch (sesi ikut terkirim), lalu ditampilkan lewat object URL.
+  // Tidak bergantung pada header framing di browser, dan galat server tetap terbaca.
+  unduhBerkas: async (kode, jenis) => {
+    const res = await fetch(`/api/master/pengajuan/${enc(kode)}/berkas/${enc(jenis)}`, { credentials: 'same-origin' })
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}))
+      const err = new Error(data.error || `Terjadi kesalahan (${res.status})`)
+      err.status = res.status
+      throw err
+    }
+    return res.blob()
+  },
+  // Hapus berkas pengajuan (mis. salah unggah). Berkas yang belum ada → galat 404.
+  hapusBerkas: (kode, jenis) => request(`/api/master/pengajuan/${enc(kode)}/berkas/${enc(jenis)}`, { method: 'DELETE' }),
+  // Ganti nama tampilan berkas (nama file di disk tidak berubah). Ekstensi harus sama.
+  gantiNamaBerkas: (kode, jenis, nama) =>
+    request(`/api/master/pengajuan/${enc(kode)}/berkas/${enc(jenis)}/nama`, { method: 'PUT', body: JSON.stringify({ nama }) }),
+  daftarSlik: () => request('/api/slik/pengajuan'),
+  simpanSlik: (kode, data) => request(`/api/slik/pengajuan/${enc(kode)}`, { method: 'PUT', body: JSON.stringify(data) }),
+  // Daftar Verifikasi: antrian dan tabel Verifikator 1-3; Periksa memindahkan pengajuan ke Verifikator N.
+  verifikasi: () => request('/api/verifikasi'),
+  periksaVerifikasi: (kode) => request(`/api/verifikasi/${enc(kode)}/periksa`, { method: 'POST' }),
+  // Setujui, Tolak, Revisi, dan Approve wajib membawa catatan dari user yang melakukan aksi (Mich, 2026-12-21).
+  setujuiVerifikasi: (kode, catatan) => kirimCatatan(`/api/verifikasi/${enc(kode)}/setujui`, catatan),
+  tolakVerifikasi: (kode, catatan) => kirimCatatan(`/api/verifikasi/${enc(kode)}/tolak`, catatan),
+  // Daftar Komite: Revisi mengembalikan pengajuan ke verifikator; Tolak memindahkan pengajuan ke Pending Verifikasi.
+  revisiKomite: (kode, catatan) => kirimCatatan(`/api/komite/${enc(kode)}/revisi`, catatan),
+  tolakKomite: (kode, catatan) => kirimCatatan(`/api/komite/${enc(kode)}/tolak`, catatan),
+  pelengkapan: () => request('/api/pelengkapan'),
+  dashboardOperasional: () => request('/api/dashboard/operasional'),
+  approvePelengkapan: (kode, catatan) => kirimCatatan(`/api/pelengkapan/${enc(kode)}/approve`, catatan),
+  // Pending Verifikasi: Kembalikan membawa pengajuan ke tabel verifikator yang mengambilnya (catatan wajib).
+  kembalikanPending: (kode, catatan) => kirimCatatan(`/api/pending/${enc(kode)}/kembalikan`, catatan),
+  // Riwayat tahap satu pengajuan (tombol Riwayat).
+  riwayat: (kode) => request(`/api/riwayat/${enc(kode)}`),
   // Profil saya (nama, kata sandi, foto).
   updateProfil: (data) => request('/api/profile', { method: 'PUT', body: JSON.stringify(data) }),
   setWarnaSidebar: (warna) =>

@@ -17,19 +17,19 @@ func testSubmitPeriodeGaji(t *testing.T, users auth.Users, store Store, mstore m
 	e := setup(t, users, store, mstore)
 	bukaPeriodeGaji(t, e, `{"tahun":2026,"bulan":12}`)
 	// Periode yang sama tidak boleh dibuat dua kali.
-	expect(t, e.do("sdm1", "POST", "/api/sdm/periode", `{"tahun":2026,"bulan":12}`), http.StatusConflict, "periode ganda")
-	expect(t, e.do("sdm1", "POST", "/api/sdm/periode", `{"tahun":2026,"bulan":13}`), http.StatusBadRequest, "bulan salah")
+	expect(t, e.do("msdm", "POST", "/api/sdm/periode", `{"tahun":2026,"bulan":12}`), http.StatusConflict, "periode ganda")
+	expect(t, e.do("msdm", "POST", "/api/sdm/periode", `{"tahun":2026,"bulan":13}`), http.StatusBadRequest, "bulan salah")
 
 	budi := e.kode["keu"]
-	expect(t, e.do("sdm1", "PUT", "/api/sdm/gaji/"+budi, `{"total":5500000}`), http.StatusOK, "set gaji")
-	expect(t, e.do("sdm1", "PUT", "/api/sdm/periode-gaji/"+budi+"?periode=2026-12", `{"bonus":100000}`), http.StatusOK, "set bonus")
+	expect(t, e.do("msdm", "PUT", "/api/sdm/gaji/"+budi, `{"total":5500000}`), http.StatusOK, "set gaji")
+	expect(t, e.do("msdm", "PUT", "/api/sdm/periode-gaji/"+budi+"?periode=2026-12", `{"bonus":100000}`), http.StatusOK, "set bonus")
 
 	// Sebelum submit belum ada slip.
 	var slipAwal struct {
 		Status string `json:"status"`
 		Rows   []Slip `json:"rows"`
 	}
-	rec := e.do("sdm1", "GET", "/api/sdm/slip?periode=2026-12", "")
+	rec := e.do("msdm", "GET", "/api/sdm/slip?periode=2026-12", "")
 	expect(t, rec, http.StatusOK, "slip sebelum submit")
 	if err := json.Unmarshal(rec.Body.Bytes(), &slipAwal); err != nil {
 		t.Fatal(err)
@@ -38,18 +38,18 @@ func testSubmitPeriodeGaji(t *testing.T, users auth.Users, store Store, mstore m
 		t.Fatalf("sebelum submit: status %q, slip %d; mau draf dan 0", slipAwal.Status, len(slipAwal.Rows))
 	}
 
-	expect(t, e.do("sdm1", "POST", "/api/sdm/periode/2026-12/submit", ""), http.StatusOK, "submit")
-	expect(t, e.do("sdm1", "POST", "/api/sdm/periode/2026-12/submit", ""), http.StatusConflict, "submit kedua")
-	expect(t, e.do("sdm1", "PUT", "/api/sdm/periode-gaji/"+budi+"?periode=2026-12", `{"bonus":1}`), http.StatusConflict, "ubah setelah submit")
+	expect(t, e.do("msdm", "POST", "/api/sdm/periode/2026-12/submit", ""), http.StatusOK, "submit")
+	expect(t, e.do("msdm", "POST", "/api/sdm/periode/2026-12/submit", ""), http.StatusConflict, "submit kedua")
+	expect(t, e.do("msdm", "PUT", "/api/sdm/periode-gaji/"+budi+"?periode=2026-12", `{"bonus":1}`), http.StatusConflict, "ubah setelah submit")
 
 	// Gaji master boleh berubah, tetapi slip yang sudah dibuat tetap.
-	expect(t, e.do("sdm1", "PUT", "/api/sdm/gaji/"+budi, `{"total":9000000}`), http.StatusOK, "ubah gaji setelah submit")
+	expect(t, e.do("msdm", "PUT", "/api/sdm/gaji/"+budi, `{"total":9000000}`), http.StatusOK, "ubah gaji setelah submit")
 
 	var slip struct {
 		Status string `json:"status"`
 		Rows   []Slip `json:"rows"`
 	}
-	rec = e.do("sdm1", "GET", "/api/sdm/slip?periode=2026-12", "")
+	rec = e.do("msdm", "GET", "/api/sdm/slip?periode=2026-12", "")
 	expect(t, rec, http.StatusOK, "lihat slip")
 	if err := json.Unmarshal(rec.Body.Bytes(), &slip); err != nil {
 		t.Fatal(err)
@@ -83,9 +83,9 @@ func testSlipSaya(t *testing.T, users auth.Users, store Store, mstore master.Rep
 		t.Fatal(err)
 	}
 	bukaPeriodeGaji(t, e, `{"tahun":2026,"bulan":12}`)
-	expect(t, e.do("sdm1", "PUT", "/api/sdm/gaji/"+e.kode["keu"], `{"total":5500000}`), http.StatusOK, "set gaji keu")
-	expect(t, e.do("sdm1", "PUT", "/api/sdm/gaji/"+e.kode["sdm1"], `{"total":4000000}`), http.StatusOK, "set gaji sdm1")
-	expect(t, e.do("sdm1", "POST", "/api/sdm/periode/2026-12/submit", ""), http.StatusOK, "submit")
+	expect(t, e.do("msdm", "PUT", "/api/sdm/gaji/"+e.kode["keu"], `{"total":5500000}`), http.StatusOK, "set gaji keu")
+	expect(t, e.do("msdm", "PUT", "/api/sdm/gaji/"+e.kode["sdm1"], `{"total":4000000}`), http.StatusOK, "set gaji sdm1")
+	expect(t, e.do("msdm", "POST", "/api/sdm/periode/2026-12/submit", ""), http.StatusOK, "submit")
 
 	// Karyawan hanya melihat slip miliknya sendiri.
 	var out struct {

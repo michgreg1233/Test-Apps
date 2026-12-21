@@ -22,10 +22,14 @@ type Role struct {
 	// (mis. "karyawan" untuk Admin SDM). Kelola = true berarti semua data master.
 	KelolaData []string `json:"kelola_data"`
 	Tebakan    bool     `json:"tebakan"`
+	// Kustom: role buatan dari Daftar Role › Tambah Role (lihat role_kustom.go). Bisa dihapus bila tidak dipakai akun.
+	Kustom bool `json:"kustom"`
 }
 
 const (
 	RoleAdmin = "ASDIR"
+	// RoleStaffVerifikator: role pemeriksa Daftar Verifikasi (Mich, 2026-12-19).
+	RoleStaffVerifikator = "STAFF_VERIFIKATOR"
 	// SubRoleKaryawan: sub-role tambahan yang bisa dipasang ke user dengan role apa pun.
 	// Memberi akses absensi, pengajuan, perjalanan dinas, dan daftar master (baca saja).
 	SubRoleKaryawan = "KARYAWAN"
@@ -99,7 +103,8 @@ var rolesBawaan = []Role{
 		Deskripsi: "Profil sendiri, seluruh menu SDM, dan mengelola data karyawan serta sarana prasarana",
 		// daftar master: untuk memilih unit dan melihat data pelayanan (baca saja).
 		// Admin SDM dan Manajer SDM juga membuat akun login karyawan (Mich, 2026-12-15).
-		Akses: gabung([]string{"profile/profil-saya", "sdm/*"}, daftarMaster), KelolaData: []string{"karyawan", "sarana", "gaji"},
+		// Tanpa Gaji dan Periode Gaji (Mich, 2026-12-19). Sarana Prasarana tetap dibuka dan dikelola.
+		Akses: gabung([]string{"profile/profil-saya", "sdm/sarana-prasarana"}, sdmStaf), KelolaData: []string{"karyawan", "sarana"},
 	},
 	{
 		Kode: "ADMIN_BISNIS", Prefix: "ABS", Nama: "Admin Bisnis",
@@ -119,6 +124,17 @@ var rolesBawaan = []Role{
 		// Sarana Prasarana hanya untuk role ini, Manajer SDM, Admin SDM, dan Administrator (keputusan Mich, 2026-12-17).
 		Akses:      gabung([]string{"profile/profil-saya", "sdm/sarana-prasarana"}, pengajuanKaryawan),
 		KelolaData: []string{"sarana"}, Tebakan: true,
+	},
+	{
+		// Role bank (Mich, 2026-12-19): User Bank hanya Daftar SLIK. Admin Bank memuat semua hak User Bank.
+		Kode: "USER_BANK", Prefix: "UBK", Nama: "User Bank",
+		Deskripsi: "Profil sendiri dan Daftar SLIK",
+		Akses:     []string{"profile/profil-saya", "pembiayaan/daftar-slik"},
+	},
+	{
+		Kode: "ADMIN_BANK", Prefix: "ABK", Nama: "Admin Bank",
+		Deskripsi: "Seluruh hak User Bank (hak tambahan belum ditentukan)",
+		Akses:     []string{"profile/profil-saya", "pembiayaan/daftar-slik"},
 	},
 }
 
@@ -148,8 +164,10 @@ var rolesJabatanDasar = []Role{
 
 // rolesJabatan: rolesJabatanDasar ditambah hak akses khusus per role (Mich, 2026-12-18):
 // Manager Bisnis ikut mengelola Form dan Daftar Pengajuan.
+// Manager Keuangan boleh membuka Gaji dan Periode Gaji (Mich, 2026-12-19; hanya lihat, tidak ikut kelola gaji).
 var rolesJabatan = tambahAksesRole(rolesJabatanDasar, map[string][]string{
-	"MANAGER_BISNIS": {"pelayanan/daftar-pengajuan", "pelayanan/form-pengajuan"},
+	"MANAGER_BISNIS":   {"pelayanan/daftar-pengajuan", "pelayanan/form-pengajuan"},
+	"MANAGER_KEUANGAN": {"sdm/gaji", "sdm/periode-gaji"},
 })
 
 // tambahAksesRole menambahkan hak akses ke role tertentu tanpa mengubah slice asalnya.
@@ -182,7 +200,24 @@ func jabatan(kode, prefix, nama, dasar string) Role {
 }
 
 // roles: role bawaan lalu role jabatan.
-var roles = append(append([]Role{}, rolesBawaan...), rolesJabatan...)
+// Aksi yang diatur per user lewat Akses menu (Mich, 2026-12-21). Nama sama dengan submenu di menu.js (aksi: true).
+const (
+	AksiPeriksaVerifikasi = "verifikasi-periksa"
+	AksiSetujuiVerifikasi = "verifikasi-setujui"
+)
+
+// rolesVerifikasi: Staff Verifikator (Daftar Verifikasi, Mich 2026-12-19). Pemegangnya memeriksa pengajuan.
+// Urutan kode user pemegang role ini menentukan Verifikator 1, 2, dan 3 (lihat master/verifikasi.go).
+var rolesVerifikasi = []Role{
+	{
+		Kode: RoleStaffVerifikator, Prefix: "SVF", Nama: "Staff Verifikator",
+		Deskripsi:  "Memeriksa pengajuan di Daftar Verifikasi. Pengajuan pindah ke tabel Verifikator sesuai urutan pemegang role.",
+		Akses:      []string{"profile/profil-saya", "operasional/daftar-verifikasi"},
+		KelolaData: []string{AksiPeriksaVerifikasi, AksiSetujuiVerifikasi}, Tebakan: true,
+	},
+}
+
+var roles = append(append(append([]Role{}, rolesBawaan...), rolesVerifikasi...), rolesJabatan...)
 
 // subRoles: sub-role tambahan. Akses efektif user = akses role utama + akses sub-role.
 var subRoles = []Role{
@@ -234,11 +269,12 @@ func EfektifRole(u User) (Role, bool) {
 	return r, true
 }
 
-// tanpaGaji: data gaji, periode gaji, dan gaji karyawan hanya untuk Admin, Admin SDM, dan Manajer SDM.
+// tanpaGaji: data gaji, periode gaji, dan gaji karyawan hanya untuk role di roleBolehGaji
+// (Asisten Direktur, Manajer SDM, Manajer SDM & Sarana, dan Manager Keuangan; Admin SDM tidak termasuk, Mich 2026-12-19).
 // Berlaku juga untuk hak akses yang diubah lewat Daftar Role (role_akses), jadi aturan ini tidak bisa dilewati dari sana.
 // Wildcard "*" dan "sdm/*" pada role lain diganti daftar menu SDM staf (tanpa gaji).
 func tanpaGaji(role string, akses []string) []string {
-	if role == RoleAdmin || role == "ADMIN_SDM" || role == "MANAJER_SDM" || role == "ADMIN_SDM_SARANA" || role == "MANAGER_SDM_SARANA" {
+	if roleBolehGaji[role] {
 		return akses
 	}
 	out := make([]string, 0, len(akses))
@@ -255,10 +291,11 @@ func tanpaGaji(role string, akses []string) []string {
 	return gabung(out)
 }
 
-// Roles mengembalikan salinan daftar role.
+// Roles mengembalikan salinan daftar role (bawaan, jabatan, lalu buatan).
 func Roles() []Role {
-	out := make([]Role, len(roles))
-	for i, r := range roles {
+	daftar := semuaRole()
+	out := make([]Role, len(daftar))
+	for i, r := range daftar {
 		out[i] = denganAkses(r)
 	}
 	return out
@@ -266,12 +303,44 @@ func Roles() []Role {
 
 func RoleByKode(kode string) (Role, bool) {
 	kode = strings.ToUpper(strings.TrimSpace(kode))
-	for _, r := range roles {
+	for _, r := range semuaRole() {
 		if r.Kode == kode {
 			return denganAkses(r), true
 		}
 	}
 	return Role{}, false
+}
+
+// semuaRole: role bawaan, role jabatan, dan role buatan (Daftar Role › Tambah Role).
+func semuaRole() []Role {
+	kustomMu.RLock()
+	defer kustomMu.RUnlock()
+	return semuaRoleTanpaKunci()
+}
+
+// semuaRoleTanpaKunci harus dipanggil saat kustomMu sudah terkunci (baca atau tulis).
+func semuaRoleTanpaKunci() []Role {
+	out := make([]Role, 0, len(roles)+len(rolesKustom))
+	out = append(out, roles...)
+	return append(out, rolesKustom...)
+}
+
+// PunyaAksi memeriksa hak satu aksi verifikasi (mis. AksiPeriksaVerifikasi). Hak ini diatur lewat izin per user
+// (Daftar User > Izin), sama seperti izin kelola data. Role yang punya Kelola penuh selalu boleh.
+func PunyaAksi(u User, aksi string) bool {
+	r, ok := EfektifRole(u)
+	if !ok {
+		return false
+	}
+	if r.Kelola {
+		return true
+	}
+	for _, k := range r.KelolaData {
+		if k == aksi {
+			return true
+		}
+	}
+	return false
 }
 
 // CanView memeriksa apakah user (role + sub-role) boleh membuka halaman "menu/submenu".

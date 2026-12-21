@@ -135,7 +135,7 @@ func TestAccess(t *testing.T) {
 		{"ADMIN_BISNIS", "", "sdm/sarana-prasarana", false},
 		{"SDM", "", "sdm/data-karyawan", true},
 		{"MANAJER_SDM", "", "sdm/gaji", true},
-		{"ADMIN_SDM", "", "sdm/gaji", true},
+		{"ADMIN_SDM", "", "sdm/gaji", false},
 		{"MANAJER", "", "sdm/gaji", false},
 		{"SDM", "", "sdm/gaji", false},
 		{"KEUANGAN", "KARYAWAN", "sdm/gaji", false},

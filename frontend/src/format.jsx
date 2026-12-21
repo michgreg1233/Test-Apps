@@ -26,6 +26,7 @@ export function formatCell(value, type) {
   if (type === 'pct') return `${Number(value).toLocaleString('id-ID', { maximumFractionDigits: 4 })}%`
   if (type === 'number') return Number(value).toLocaleString('id-ID')
   if (type === 'date') return formatTanggal(value)
+  if (type === 'waktu') return formatWaktu(value)
   if (type === 'status') {
     // Aktif hijau, Nonaktif merah, Cuti abu-abu (Mich, 2026-12-18). Nilai lain tetap kuning.
     const cls = ['Aktif', 'ACTIVE'].includes(value) ? 'hijau' : ['Nonaktif', 'INACTIVE'].includes(value) ? 'bad' : value === 'Cuti' ? 'off' : 'warn'
@@ -33,6 +34,15 @@ export function formatCell(value, type) {
   }
   if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)) return formatTanggal(value)
   return value
+}
+
+// Tanggal dan jam tampilan dd-mm-yyyy hh:mm:ss (waktu lokal), contoh 19-12-2026 09:30:33.
+export function formatWaktu(value) {
+  if (value === null || value === undefined || value === '') return '–'
+  const d = new Date(value)
+  if (isNaN(d)) return String(value)
+  const dua = (n) => String(n).padStart(2, '0')
+  return `${dua(d.getDate())}-${dua(d.getMonth() + 1)}-${d.getFullYear()} ${dua(d.getHours())}:${dua(d.getMinutes())}:${dua(d.getSeconds())}`
 }
 
 // Tanggal tampilan dd-mm-yyyy. Nilai dari server berbentuk YYYY-MM-DD; isian form tetap YYYY-MM-DD.

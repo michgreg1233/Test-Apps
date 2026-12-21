@@ -31,7 +31,8 @@ function dariAkses(akses) {
   for (const m of MENU) {
     for (const s of m.submenus) {
       const key = accessKey(m, s)
-      if (akses.includes('*') || akses.includes(key) || akses.includes(`${m.key}/*`)) set.add(key)
+      const punya = akses.includes('*') || akses.includes(key) || (!s.aksi && akses.includes(`${m.key}/*`))
+      if (punya) set.add(key)
     }
   }
   return set
@@ -44,7 +45,9 @@ function keAkses(pilih) {
     const keys = m.submenus.map((s) => accessKey(m, s))
     const dipilih = keys.filter((k) => pilih.has(k))
     if (dipilih.length === 0) continue
-    if (dipilih.length === keys.length) out.push(`${m.key}/*`)
+    // Menu yang punya aksi tidak disimpan sebagai "menu/*", karena wildcard tidak berlaku untuk aksi.
+    const adaAksi = m.submenus.some((s) => s.aksi)
+    if (dipilih.length === keys.length && !adaAksi) out.push(`${m.key}/*`)
     else out.push(...dipilih)
   }
   return out

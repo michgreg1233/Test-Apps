@@ -289,6 +289,8 @@ var editable = map[string][]field{
 		{key: "nopen", label: "Nopen", required: true},
 		{key: "nama_pensiunan", label: "Nama pensiunan", required: true},
 		{key: "tanggal_input", label: "Tanggal input", date: true},
+		{key: "tanggal_akad", label: "Tanggal akad", date: true},
+		{key: "tujuan_penggunaan", label: "Tujuan penggunaan"},
 		{key: "tanggal_lahir", label: "Tanggal lahir", date: true},
 		{key: "jenis_pinjaman", label: "Jenis pinjaman"},
 		{key: "jenis_pensiunan", label: "Jenis pensiunan"},
@@ -405,6 +407,8 @@ type Repo interface {
 	Create(entity string, in map[string]string) (Row, error)
 	Update(entity, kode string, in map[string]string) (Row, error)
 	Delete(entity, kode string) error
+	SimpanSlik(kode string, ubahan PerubahanSlik, riwayat []RiwayatTask) error
+	RiwayatTaskSemua() (map[string][]RiwayatTask, error)
 	Akun
 }
 
@@ -413,6 +417,8 @@ type Store struct {
 	mu   sync.RWMutex
 	data map[string][]Row
 	seq  map[string]int // nomor urut terakhir per entity (tidak dipakai ulang)
+	// riwayat tahap per kode pengajuan (Mich, 2026-12-21); di memori saja, sama seperti data lain
+	riwayat map[string][]Row
 }
 
 func NewStore() *Store {
@@ -524,6 +530,9 @@ func validate(entity string, in map[string]string) (Row, []field, error) {
 		if f.kind == "produk" {
 			batas = 2000 // daftar produk berisi beberapa produk dengan rate dan asuransi
 		}
+		if f.kind == "panjang" {
+			batas = 4000 // hasil simulasi berbentuk daftar JSON (potongan, rekomendasi, peringatan)
+		}
 		if len(v) > batas {
 			return nil, nil, InputError(fmt.Sprintf("%s maksimal %d karakter", f.label, batas))
 		}
@@ -553,7 +562,7 @@ func validate(entity string, in map[string]string) (Row, []field, error) {
 			row[f.key] = list
 			continue
 		}
-		if f.kind != "" {
+		if f.kind != "" && f.kind != "panjang" { // "panjang" = teks panjang (mis. JSON hasil simulasi)
 			n, err := parseNumber(f, v)
 			if err != nil {
 				return nil, nil, err
@@ -565,6 +574,11 @@ func validate(entity string, in map[string]string) (Row, []field, error) {
 	}
 	if entity == "bank" {
 		if err := checkBank(row); err != nil {
+			return nil, nil, err
+		}
+	}
+	if entity == "pengajuan" {
+		if err := checkKoordinat(row); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -821,6 +835,9 @@ func (s *Store) Create(entity string, in map[string]string) (Row, error) {
 	row["kode"] = s.nextKode(entity)
 	if entity == "account-officer" {
 		row["jumlah_nasabah"] = 0
+	}
+	if entity == "pengajuan" {
+		row["created_at"] = time.Now().Format(time.RFC3339) // waktu pembuatan, dengan jam
 	}
 	s.data[entity] = append(s.data[entity], row)
 	return row, nil

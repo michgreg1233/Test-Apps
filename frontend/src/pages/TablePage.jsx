@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../AuthContext'
 import AkunModal from '../components/AkunModal'
 import ConfirmDelete from '../components/ConfirmDelete'
 import DataTable from '../components/DataTable'
 import AksesTree from '../components/AksesTree'
+import UbahDetailRoleModal from '../components/UbahDetailRoleModal'
+import RoleBaruModal from '../components/RoleBaruModal'
 import DetailModal from '../components/DetailModal'
+import FormPengajuanIsi from '../components/FormPengajuanIsi'
 import Modal from '../components/Modal'
 import RecordForm from '../components/RecordForm'
 import { FORMS, TABLES } from '../tables'
@@ -19,6 +21,8 @@ export default function TablePage({ menu, sub }) {
   const [editing, setEditing] = useState(null) // null = tertutup, {} = tambah, {row} = ubah
   const [deleting, setDeleting] = useState(null)
   const [viewing, setViewing] = useState(null)
+  const [lengkapi, setLengkapi] = useState(null) // pengajuan yang diisi lewat popup Lengkapi
+  const [muat, setMuat] = useState(0) // naik setiap daftar perlu dimuat ulang
   const [akunFor, setAkunFor] = useState(null) // karyawan yang dibuatkan akun
   const [flash, setFlash] = useState('')
   const [aksesRole, setAksesRole] = useState(null) // role yang aksesnya sedang dilihat
@@ -26,6 +30,9 @@ export default function TablePage({ menu, sub }) {
   const [izinUser, setIzinUser] = useState(null) // user yang izin kelolanya sedang diatur
   const [izinPilih, setIzinPilih] = useState([])
   const [izinErr, setIzinErr] = useState('')
+  const [roleBaru, setRoleBaru] = useState(false) // dialog Tambah Role (Daftar Role)
+  const [hapusRole, setHapusRole] = useState(null) // role buatan yang akan dihapus
+  const [ubahRole, setUbahRole] = useState(null) // role yang detailnya sedang diubah (hanya Asisten Direktur)
 
   const form = FORMS[sub.table]
 
@@ -53,7 +60,7 @@ export default function TablePage({ menu, sub }) {
     }
   }, [sub.table])
 
-  useEffect(load, [load])
+  useEffect(load, [load, muat])
 
   const canManage = state.kelola && Boolean(form)
   const idOf = (row) => row[form.idKey]
@@ -65,10 +72,13 @@ export default function TablePage({ menu, sub }) {
       ? (row) => (
         <div className="row-actions">
           {sub.table === 'pengajuan' && (
-            <Link className="btn-small" to={`/${menu.key}/form-pengajuan?kode=${encodeURIComponent(row.kode)}`}>Lengkapi</Link>
+            <button type="button" className="btn-small" onClick={() => setLengkapi(row)}>Lengkapi</button>
           )}
           {lihatAkses && (
             <button type="button" className="btn-small" onClick={() => setAksesRole(row)}>Akses menu</button>
+          )}
+          {sub.table === 'roles' && user?.role === 'ASDIR' && (
+            <button type="button" className="btn-small" onClick={() => setUbahRole(row)}>Ubah Detail</button>
           )}
           {lihatAksesUser && (
             <button type="button" className="btn-small" onClick={() => bukaAksesUser(row)}>Akses menu</button>
@@ -84,6 +94,9 @@ export default function TablePage({ menu, sub }) {
           )}
           {canManage && sub.table === 'karyawan' && bisaBuatAkun(row) && (
             <button type="button" className="btn-small" onClick={() => setAkunFor(row)}>Buat Akun</button>
+          )}
+          {sub.table === 'roles' && user?.kelola && row.kustom && (
+            <button type="button" className="btn-small danger" onClick={() => setHapusRole(row)}>Hapus</button>
           )}
           {canManage && sub.table !== 'area-pelayanan' && !(sub.table === 'users' && idOf(row) === user?.username) && (
             <button type="button" className="btn-small danger" onClick={() => setDeleting(row)}>Hapus</button>
@@ -124,6 +137,11 @@ export default function TablePage({ menu, sub }) {
         {canManage && (
           <button type="button" className="btn-primary btn-add" onClick={() => setEditing({})}>
             + Tambah {form.title}
+          </button>
+        )}
+        {sub.table === 'roles' && user?.kelola && (
+          <button type="button" className="btn-primary btn-add" onClick={() => setRoleBaru(true)}>
+            + Tambah Role
           </button>
         )}
       </div>
@@ -171,6 +189,15 @@ export default function TablePage({ menu, sub }) {
         />
       )}
       {viewing && <DetailModal form={form} row={viewing} onClose={() => setViewing(null)} />}
+      {lengkapi && (
+        <Modal title={[lengkapi.nopen, lengkapi.nama_pensiunan].filter(Boolean).join(' - ') || lengkapi.kode} onClose={() => setLengkapi(null)} kelas="modal-lengkapi">
+          <FormPengajuanIsi
+            kode={lengkapi.kode}
+            popup
+            onSelesai={() => { setLengkapi(null); setMuat((n) => n + 1) }}
+          />
+        </Modal>
+      )}
       {aksesUser && (
         <Modal title={`Akses menu: ${aksesUser.nama} (${aksesUser.username})`} onClose={() => setAksesUser(null)} wide>
           <p className="muted">
@@ -275,6 +302,13 @@ export default function TablePage({ menu, sub }) {
           )}
         </Modal>
       )}
+      {ubahRole && (
+        <UbahDetailRoleModal
+          role={ubahRole}
+          onClose={() => setUbahRole(null)}
+          onSaved={() => { setFlash(`Detail role ${ubahRole.kode} berhasil disimpan.`); setUbahRole(null); load() }}
+        />
+      )}
       {aksesRole && (
         <Modal title={`Akses menu: ${aksesRole.nama}`} onClose={() => setAksesRole(null)} wide>
           <AksesTree
@@ -288,6 +322,29 @@ export default function TablePage({ menu, sub }) {
             }}
           />
         </Modal>
+      )}
+      {roleBaru && (
+        <RoleBaruModal
+          onClose={() => setRoleBaru(false)}
+          onSaved={(msg) => {
+            setRoleBaru(false)
+            setFlash(msg)
+            load()
+          }}
+        />
+      )}
+      {hapusRole && (
+        <ConfirmDelete
+          title="Role"
+          label={`${hapusRole.nama} (${hapusRole.kode})`}
+          onClose={() => setHapusRole(null)}
+          onConfirm={async () => {
+            await api.hapusRole(hapusRole.kode)
+            setFlash(`Role ${hapusRole.nama} berhasil dihapus.`)
+            setHapusRole(null)
+            load()
+          }}
+        />
       )}
       {deleting && (
         <ConfirmDelete

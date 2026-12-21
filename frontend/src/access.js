@@ -11,7 +11,8 @@ export function canView(user, menu, sub) {
 
 // Menu sidebar yang boleh dilihat user (menu tanpa submenu yang boleh dibuka disembunyikan).
 export function visibleMenu(user) {
-  return MENU.map((m) => ({ ...m, submenus: m.submenus.filter((s) => canView(user, m, s)) })).filter(
+  // Submenu aksi (aksi: true) hanya dipakai di Akses menu, tidak tampil di sidebar.
+  return MENU.map((m) => ({ ...m, submenus: m.submenus.filter((s) => !s.aksi && canView(user, m, s)) })).filter(
     (m) => m.submenus.length > 0,
   )
 }
@@ -24,9 +25,11 @@ export function homePath(user) {
 }
 
 // Mengubah daftar akses (mis. ["keuangan/*"]) menjadi teks yang mudah dibaca.
-export function describeAkses(akses = []) {
-  if (akses.includes('*')) return 'Semua menu'
-  return akses
+export function describeAkses(akses) {
+  // Role buatan tanpa akses dikirim sebagai null; anggap daftar kosong supaya pencarian tidak error.
+  const daftar = Array.isArray(akses) ? akses : []
+  if (daftar.includes('*')) return 'Semua menu'
+  return daftar
     .map((a) => {
       const [mk, sk] = a.split('/')
       const m = MENU.find((x) => x.key === mk)
