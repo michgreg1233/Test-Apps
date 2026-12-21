@@ -34,6 +34,9 @@ jobs:
           VITE_BASE: /Test-Apps/
           # URL tunnel ke backend di PC, diisi di Settings > Secrets and variables > Actions > Variables
           VITE_API_BASE: ${{ vars.VITE_API_BASE }}
+      - name: Cek base path di hasil build
+        run: |
+          grep -q 'src="/Test-Apps/assets/' frontend/dist/index.html || { echo 'Base path salah: asset tidak memakai /Test-Apps/'; cat frontend/dist/index.html; exit 1; }
       - name: Salin index.html ke 404.html (rute SPA)
         run: cp frontend/dist/index.html frontend/dist/404.html
       - uses: actions/configure-pages@v5
