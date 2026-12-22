@@ -171,8 +171,14 @@ func main() {
 		mux.Handle("POST /api/verifikasi/{kode}/tolak", h.Protect(http.HandlerFunc(mh.TolakVerifikasi)))
 		mux.Handle("POST /api/pending/{kode}/kembalikan", h.Protect(http.HandlerFunc(mh.KembalikanPending)))
 		mux.Handle("GET /api/riwayat/{kode}", h.Protect(http.HandlerFunc(mh.RiwayatPengajuan)))
+		// Bank > Daftar Approval: pengajuan ber-SLIK yang sudah disetujui Komite (hanya baca).
+		mux.Handle("GET /api/approval", h.Protect(http.HandlerFunc(mh.DaftarApproval)))
+		mux.Handle("POST /api/approval/{kode}/setujui", h.Protect(http.HandlerFunc(mh.SetujuiApproval)))
+		mux.Handle("POST /api/approval/{kode}/tolak", h.Protect(http.HandlerFunc(mh.TolakApproval)))
+		mux.Handle("GET /api/checker-akad", h.Protect(http.HandlerFunc(mh.DaftarCheckerAkad)))
 		// Operasional › Daftar Komite: Revisi mengembalikan ke verifikator, Tolak memberi status Ditolak.
 		mux.Handle("POST /api/komite/{kode}/revisi", h.Protect(http.HandlerFunc(mh.RevisiKomite)))
+		mux.Handle("POST /api/komite/{kode}/setujui", h.Protect(http.HandlerFunc(mh.SetujuiKomite)))
 		mux.Handle("POST /api/komite/{kode}/tolak", h.Protect(http.HandlerFunc(mh.TolakKomite)))
 		mux.Handle("GET /api/pelengkapan", h.Protect(http.HandlerFunc(mh.DaftarPelengkapan)))
 		mux.Handle("POST /api/pelengkapan/{kode}/approve", h.Protect(http.HandlerFunc(mh.ApprovePelengkapan)))
