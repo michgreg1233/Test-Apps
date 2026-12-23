@@ -4,7 +4,7 @@ import "testing"
 
 // Divisi karyawan: pilihan dari DivisiList, boleh kosong, nilai lain ditolak.
 func TestValidateDivisi(t *testing.T) {
-	ok := map[string]string{"nama": "Budi", "divisi": "SDM & SARANA"}
+	ok := map[string]string{"nama": "Budi", "divisi": "SDM"}
 	if _, _, err := validate("karyawan", ok); err != nil {
 		t.Fatalf("divisi dari daftar seharusnya diterima: %v", err)
 	}

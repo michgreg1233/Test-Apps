@@ -27,9 +27,8 @@ const KOLOM = [
   { key: 'ditolak_catatan', label: 'Catatan' },
 ]
 
+// Hanya Pending Verifikasi yang menyaring di frontend. SLIK dan Approval Ditolak disaring di backend (ditolak.go).
 const SARING = {
-  slik: (r) => r.status_slik === 'Reject',
-  approval: (r) => r.ditolak_tahap === 'approval',
   pending: (r) => r.ditolak_tahap === 'verifikasi' || r.ditolak_tahap === 'komite',
 }
 
@@ -44,8 +43,12 @@ export default function PengajuanDitolakPage({ menu, sub, tahap }) {
 
   useEffect(() => {
     let batal = false
-    api.master('pengajuan')
-      .then((d) => { if (!batal) { setRows((d.rows ?? []).filter(SARING[tahap] ?? (() => false))); setGalat('') } })
+    // SLIK dan Approval Ditolak memakai endpoint khusus (akses per submenu). Pending Verifikasi tetap lewat daftar pengajuan.
+    const ambil = tahap === 'pending'
+      ? api.master('pengajuan').then((d) => (d.rows ?? []).filter(SARING.pending))
+      : api.pengajuanDitolak(tahap).then((d) => d.rows ?? [])
+    ambil
+      .then((hasil) => { if (!batal) { setRows(hasil); setGalat('') } })
       .catch((e) => { if (!batal) setGalat(e.message) })
     return () => { batal = true }
   }, [tahap, muat])

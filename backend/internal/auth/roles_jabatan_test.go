@@ -10,7 +10,8 @@ func TestRoleJabatanUnik(t *testing.T) {
 		}
 		kode[r.Kode], prefix[r.Prefix] = true, true
 	}
-	for _, k := range []string{"MANAGER_BISNIS", "ADMIN_COLL_BISNIS", "IT", "SEKRETARIATAN"} {
+	// Role jabatan baru dari karyawan.csv (2026-12-22) harus ada dan punya hak akses.
+	for _, k := range []string{"MANAGER_KEUANGAN", "STAFF_DAFNOM", "ASMAN_SDM", "STAFF_SARANA_KANTOR", "DRIVER"} {
 		r, ok := RoleByKode(k)
 		if !ok || len(r.Akses) == 0 {
 			t.Errorf("role %s tidak ada atau tanpa hak akses", k)
@@ -18,29 +19,26 @@ func TestRoleJabatanUnik(t *testing.T) {
 	}
 }
 
-func TestGajiSdmSaranaTanpaAdmin(t *testing.T) {
-	admin := User{Username: "ass", Role: "ADMIN_SDM_SARANA"}
-	if CanView(admin, "sdm/gaji") {
-		t.Fatal("Admin SDM & Sarana tidak boleh melihat gaji (Mich, 2026-12-19)")
+func TestGajiSdmTanpaAdminSDM(t *testing.T) {
+	asman := User{Username: "asm", Role: "ASMAN_SDM"}
+	if CanView(asman, "sdm/gaji") {
+		t.Fatal("Asman SDM (base Admin SDM) tidak boleh melihat gaji (Mich, 2026-12-19)")
 	}
-	manajer := User{Username: "mss", Role: "MANAGER_SDM_SARANA"}
+	manajer := User{Username: "msd", Role: "MANAJER_SDM"}
 	if !CanView(manajer, "sdm/gaji") {
-		t.Fatal("Manager SDM & Sarana harus bisa melihat gaji")
+		t.Fatal("Manajer SDM harus bisa melihat gaji")
 	}
-	staf := User{Username: "sa", Role: "STAFF_SARANA"}
+	staf := User{Username: "sa", Role: "STAFF_SARANA_KANTOR"}
 	if CanView(staf, "sdm/gaji") {
-		t.Fatal("Staff Sarana tidak boleh melihat gaji")
+		t.Fatal("Staff Sarana Kantor tidak boleh melihat gaji")
 	}
 }
 
-func TestPengajuanManagerBisnis(t *testing.T) {
-	manajer := User{Username: "mbs", Role: "MANAGER_BISNIS"}
-	if !CanView(manajer, "pelayanan/form-pengajuan") || !CanView(manajer, "pelayanan/daftar-pengajuan") {
-		t.Fatal("Manager Bisnis harus bisa membuka Form dan Daftar Pengajuan")
+func TestGajiManagerKeuangan(t *testing.T) {
+	if !CanView(User{Username: "mke", Role: "MANAGER_KEUANGAN"}, "sdm/gaji") {
+		t.Fatal("Manager Keuangan harus bisa melihat gaji (Mich, 2026-12-19)")
 	}
-	for _, role := range []string{"MANAGER_KEUANGAN", "MANAGER_INTERNAL_CONTROL", "KADEPT_COLLECTION"} {
-		if CanView(User{Username: "x", Role: role}, "pelayanan/form-pengajuan") {
-			t.Errorf("%s tidak seharusnya membuka Form Pengajuan", role)
-		}
+	if CanView(User{Username: "dfn", Role: "STAFF_DAFNOM"}, "pelayanan/form-pengajuan") {
+		t.Error("Staff Dafnom tidak seharusnya membuka Form Pengajuan")
 	}
 }

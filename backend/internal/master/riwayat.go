@@ -56,9 +56,34 @@ func (h *Handler) RiwayatPengajuan(w http.ResponseWriter, r *http.Request) {
 	if rows == nil {
 		rows = []Row{}
 	}
+	// Kolom Oleh tampil sebagai "Nama - Role" (Mich, 2026-12-22), dibaca dari data user saat ini.
+	for _, row := range rows {
+		row["pelaku"] = h.labelPelaku(teksBaris(row, "pelaku"))
+	}
 	// Terbaru di atas (Mich, 2026-12-21). Isi entri tidak diubah, hanya urutannya.
 	sort.SliceStable(rows, func(i, j int) bool { return waktuRiwayat(rows[i]).After(waktuRiwayat(rows[j])) })
 	auth.WriteJSON(w, http.StatusOK, map[string]any{"riwayat": rows})
+}
+
+// labelPelaku: "Nama - Role" untuk user yang masih ada. Kosong: "Sistem". Tidak ditemukan: teks asli (username atau kode lama).
+// Role memakai nama di Daftar Role (roles.go, field Nama). Tidak ada perubahan skema: data lama ikut terbaca.
+func (h *Handler) labelPelaku(pelaku string) string {
+	if strings.TrimSpace(pelaku) == "" {
+		return "Sistem"
+	}
+	u, err := h.users.Get(pelaku)
+	if err != nil {
+		return pelaku
+	}
+	nama := u.Name
+	if strings.TrimSpace(nama) == "" {
+		nama = u.Username
+	}
+	role := u.Role
+	if r, ok := auth.RoleByKode(u.Role); ok && r.Nama != "" {
+		role = r.Nama
+	}
+	return nama + " - " + role
 }
 
 // waktuRiwayat membaca kolom pada, baik berupa waktu dari PostgreSQL maupun teks RFC3339 dari memori.

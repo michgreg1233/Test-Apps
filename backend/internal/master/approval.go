@@ -49,7 +49,7 @@ func (h *Handler) DaftarApproval(w http.ResponseWriter, r *http.Request) {
 			continue // sudah diputuskan bank: pindah ke Checker Akad atau Approval Ditolak
 		}
 		item := barisVerifikasi(baris, namaUnit, kini)
-		if item["status_slik"] != "OKE" {
+		if !adaBerkasSlik(teksBaris(baris, "kode")) { // syarat tetap: Berkas Slik sudah diunggah
 			continue // berkas slik.pdf belum diunggah
 		}
 		// Data untuk Cetak MAUK ikut di baris ini, supaya cetak tidak perlu membaca daftar pengajuan

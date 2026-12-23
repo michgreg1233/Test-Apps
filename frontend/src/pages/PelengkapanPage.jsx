@@ -13,7 +13,7 @@ import { gayaTombolSekunder } from '../gayaUi'
 const KOLOM = [
   { key: 'nopen', label: 'Nopen' },
   { key: 'nama_ktp', label: 'Nama Debitur' },
-  { key: 'unit_pelayanan', label: 'Unit Pelayanan' },
+  { key: 'unit_pelayanan', label: 'Cabang' },
   { key: 'bank', label: 'Sumber Dana' },
   { key: 'tenor', label: 'Tenor' },
   { key: 'plafon', label: 'Plafon', type: 'rupiah' },

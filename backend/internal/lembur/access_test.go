@@ -15,8 +15,6 @@ func TestBolehLihatPersetujuan(t *testing.T) {
 		{"ASDIR", true},
 		{"ADMIN_SDM", true},
 		{"MANAJER_SDM", true},
-		{"ADMIN_SDM_SARANA", true},
-		{"MANAGER_SDM_SARANA", true},
 		{"ADMIN_SARANA_PRASARANA", false},
 		{"SDM", false},
 		{"MANAJER", false},
@@ -30,9 +28,9 @@ func TestBolehLihatPersetujuan(t *testing.T) {
 	}
 }
 
-// Menyetujui lembur: hanya Manajer SDM dan Manager SDM & Sarana.
+// Menyetujui lembur: hanya Manajer SDM.
 func TestManajerSDM(t *testing.T) {
-	for role, want := range map[string]bool{"MANAJER_SDM": true, "MANAGER_SDM_SARANA": true, "ASDIR": false, "ADMIN_SDM": false} {
+	for role, want := range map[string]bool{"MANAJER_SDM": true, "ASDIR": false, "ADMIN_SDM": false} {
 		if got := manajerSDM(auth.User{Username: "x", Role: role}); got != want {
 			t.Errorf("role %s: manajerSDM = %v, want %v", role, got, want)
 		}

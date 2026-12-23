@@ -3,9 +3,8 @@ import { api } from '../api'
 import CatatanModal from '../components/CatatanModal'
 import DataTable from '../components/DataTable'
 import RiwayatModal from '../components/RiwayatModal'
-import Modal from '../components/Modal'
-import { formatCell } from '../format.jsx'
 import { gayaTombolSekunder } from '../gayaUi'
+import { PeriksaModal } from './DaftarVerifikasiPage'
 
 // Tombol aksi dibuat sejajar dalam satu baris, rata kanan, dengan lebar sama.
 const gayaAksi = { display: 'flex', gap: '6px', justifyContent: 'flex-end', flexWrap: 'nowrap' }
@@ -16,6 +15,7 @@ const tampilJam = (v) => (typeof v === 'number' && v > 0 ? `${v} jam` : '–')
 // Operasional › Daftar Komite (Mich, 2026-12-19).
 // Tabel mengikuti Daftar Verifikasi, dengan tombol aksi Periksa (Extract PDF dihapus, Mich 2026-12-21).
 // Data masuk ke sini setelah verifikator menekan Setujui.
+// Popup Periksa memakai komponen yang sama dengan Daftar Verifikasi (Mich, 2026-12-22).
 // Revisi: pengajuan kembali ke verifikator yang mengambilnya. Catatan wajib.
 // Tolak: pengajuan keluar dari Daftar Komite dan masuk Pending Verifikasi. Catatan wajib.
 // Setujui: pengajuan menjadi Disetujui (status Komite), catatan wajib. Butuh izin per user "komite-setujui".
@@ -24,7 +24,7 @@ const tampilJam = (v) => (typeof v === 'number' && v > 0 ? `${v} jam` : '–')
 const KOLOM = [
   { key: 'nopen', label: 'Nopen' },
   { key: 'nama_ktp', label: 'Nama Debitur' },
-  { key: 'unit_pelayanan', label: 'Unit Pelayanan' },
+  { key: 'unit_pelayanan', label: 'Cabang' },
   { key: 'bank', label: 'Sumber Dana' },
   { key: 'tenor', label: 'Tenor' },
   { key: 'plafon', label: 'Plafon', type: 'rupiah' },
@@ -40,74 +40,16 @@ const KOLOM = [
   { key: 'status_pengajuan_dana', label: 'Status Pengajuan Dana' },
 ]
 
-// Ringkasan pengajuan di popup Periksa (hanya dibaca).
-const RINGKASAN = [
-  { key: 'nopen', label: 'Nopen' },
-  { key: 'nama_ktp', label: 'Nama Debitur' },
-  { key: 'unit_pelayanan', label: 'Unit Pelayanan' },
-  { key: 'bank', label: 'Sumber Dana' },
-  { key: 'tenor', label: 'Tenor' },
-  { key: 'plafon', label: 'Plafon', type: 'rupiah' },
-  { key: 'produk_dipakai', label: 'Produk' },
-  { key: 'jenis_pinjaman', label: 'Jenis Pinjaman' },
-  { key: 'status_slik', label: 'Status Slik' },
-]
-
-// Popup Periksa Komite: ringkasan, tombol Revisi dan Tolak aktif (keduanya meminta catatan), Setujui nonaktif.
-function PeriksaModal({ row, onClose, onSelesai }) {
-  const [catatanAksi, setCatatanAksi] = useState('') // 'revisi' | 'tolak' | 'setujui' | '' (popup catatan terbuka)
-  const [riwayatBuka, setRiwayatBuka] = useState(false) // popup Riwayat tahap terbuka
-
-  // Revisi, Tolak, dan Setujui dengan catatan wajib. Galat dilempar ke popup catatan agar ditampilkan di sana.
-  const jalankan = async (aksi, catatan) => {
-    const kirim = aksi === 'setujui' ? api.setujuiKomite : aksi === 'revisi' ? api.revisiKomite : api.tolakKomite
-    await kirim(row.kode, catatan)
-    onSelesai()
-    return true
-  }
-  const LABEL = { setujui: 'Setujui', revisi: 'Revisi', tolak: 'Tolak' }
-  const TOMBOL = { setujui: 'Setujui pengajuan', revisi: 'Kirim revisi', tolak: 'Tolak pengajuan' }
-
-  return (
-    <>
-      <Modal title={`Periksa ${row.nopen || row.kode}`} onClose={onClose}>
-        <dl style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 11rem) minmax(0, 1fr)', gap: '4px 12px', margin: '0 0 16px' }}>
-          {RINGKASAN.map((k) => (
-            <div key={k.key} style={{ display: 'contents' }}>
-              <dt className="muted">{k.label}</dt>
-              <dd style={{ margin: 0, overflowWrap: 'anywhere' }}>{formatCell(row[k.key], k.type) || '–'}</dd>
-            </div>
-          ))}
-        </dl>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', flexWrap: 'wrap' }}>
-          <button type="button" className="btn-revisi" onClick={() => setCatatanAksi('revisi')}>Revisi</button>
-          <button type="button" className="btn-setujui" onClick={() => setCatatanAksi('setujui')}>Setujui</button>
-          <button type="button" className="btn-tolak" onClick={() => setCatatanAksi('tolak')}>Tolak</button>
-          <button type="button" style={gayaTombolSekunder} onClick={() => setRiwayatBuka(true)}>Riwayat</button>
-          <button type="button" style={gayaTombolSekunder} onClick={onClose}>Batal</button>
-        </div>
-      </Modal>
-      {riwayatBuka && (
-        <RiwayatModal kode={row.kode} judul={`Riwayat ${row.nopen || row.kode}`} onClose={() => setRiwayatBuka(false)} />
-      )}
-      {catatanAksi && (
-        <CatatanModal
-          judul={`${LABEL[catatanAksi]} pengajuan ${row.nopen || row.kode}`}
-          aksi={LABEL[catatanAksi]}
-          tombol={TOMBOL[catatanAksi]}
-          onKirim={(c) => jalankan(catatanAksi, c)}
-          onClose={() => setCatatanAksi('')}
-        />
-      )}
-    </>
-  )
-}
+const LABEL = { setujui: 'Setujui', revisi: 'Revisi', tolak: 'Tolak' }
+const TOMBOL = { setujui: 'Setujui pengajuan', revisi: 'Kirim revisi', tolak: 'Tolak pengajuan' }
 
 export default function DaftarKomitePage({ menu, sub }) {
   const [rows, setRows] = useState([])
   const [namaVerifikator, setNamaVerifikator] = useState({}) // "1" | "2" | "3" → nama pemegang tabel verifikator
   const [galat, setGalat] = useState('')
-  const [periksa, setPeriksa] = useState(null)
+  const [periksa, setPeriksa] = useState(null) // baris yang popup Periksa-nya terbuka
+  const [catatanAksi, setCatatanAksi] = useState('') // 'revisi' | 'tolak' | 'setujui' | '' (popup catatan terbuka)
+  const [riwayatBuka, setRiwayatBuka] = useState(false) // popup Riwayat tahap terbuka
   const [muat, setMuat] = useState(0) // naik setiap daftar perlu dimuat ulang
   // Nama Verifikator: nama pemegang tabel verifikator tempat pengajuan diambil (kolom "verifikator" = 1, 2, atau 3).
   const tampilRows = useMemo(
@@ -123,6 +65,17 @@ export default function DaftarKomitePage({ menu, sub }) {
       .catch((e) => { if (!batal) setGalat(e.message) })
     return () => { batal = true }
   }, [muat])
+
+  // Revisi, Tolak, dan Setujui dengan catatan wajib. Galat dilempar ke popup catatan agar ditampilkan di sana.
+  const jalankan = async (aksi, catatan) => {
+    const kirim = aksi === 'setujui' ? api.setujuiKomite : aksi === 'revisi' ? api.revisiKomite : api.tolakKomite
+    await kirim(periksa.kode, catatan)
+    setPeriksa(null)
+    setCatatanAksi('')
+    setRiwayatBuka(false)
+    setMuat((n) => n + 1)
+    return true
+  }
 
   return (
     <section>
@@ -143,8 +96,25 @@ export default function DaftarKomitePage({ menu, sub }) {
       {periksa && (
         <PeriksaModal
           row={periksa}
+          nama="Daftar Komite"
+          keterangan="Ada di Daftar Komite. Revisi, Setujui, dan Tolak memerlukan catatan."
+          bisaSetujui
+          bisaRevisi
+          sibuk=""
+          onAksi={(aksi) => (aksi === 'riwayat' ? setRiwayatBuka(true) : setCatatanAksi(aksi))}
           onClose={() => setPeriksa(null)}
-          onSelesai={() => { setPeriksa(null); setMuat((n) => n + 1) }}
+        />
+      )}
+      {periksa && riwayatBuka && (
+        <RiwayatModal kode={periksa.kode} judul={`Riwayat ${periksa.nopen || periksa.kode}`} onClose={() => setRiwayatBuka(false)} />
+      )}
+      {periksa && catatanAksi && (
+        <CatatanModal
+          judul={`${LABEL[catatanAksi]} pengajuan ${periksa.nopen || periksa.kode}`}
+          aksi={LABEL[catatanAksi]}
+          tombol={TOMBOL[catatanAksi]}
+          onKirim={(c) => jalankan(catatanAksi, c)}
+          onClose={() => setCatatanAksi('')}
         />
       )}
     </section>

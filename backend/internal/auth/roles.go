@@ -76,7 +76,7 @@ var rolesBawaan = []Role{
 	{
 		Kode: "MANAJER", Prefix: "MGR", Nama: "Manajer Pusat",
 		Deskripsi: "Melihat seluruh menu dan laporan, tanpa mengubah user dan data master",
-		Akses:     gabung([]string{"profile/profil-saya", "dashboard/*", "keuangan/*", "pembiayaan/*", "operasional/*"}, sdmStaf), Tebakan: true,
+		Akses:     gabung([]string{"profile/profil-saya", "dashboard/*", "keuangan/*", "pembiayaan/*", "operasional/*", "pelayanan/approval-ditolak", "pelayanan/slik-ditolak"}, sdmStaf), Tebakan: true,
 	},
 	{
 		Kode: "KEUANGAN", Prefix: "KEU", Nama: "Staf Keuangan",
@@ -91,7 +91,7 @@ var rolesBawaan = []Role{
 	{
 		Kode: "AO", Prefix: "AO", Nama: "Account Officer",
 		Deskripsi: "Profil sendiri, Dashboard Pembiayaan, dan seluruh menu Pembiayaan",
-		Akses:     gabung([]string{"profile/profil-saya", "dashboard/dashboard-pembiayaan", "pembiayaan/*"}, pengajuanKaryawan), Tebakan: true,
+		Akses:     gabung([]string{"profile/profil-saya", "dashboard/dashboard-pembiayaan", "pembiayaan/*", "pelayanan/approval-ditolak", "pelayanan/slik-ditolak"}, pengajuanKaryawan), Tebakan: true,
 	},
 	{
 		Kode: "OPERASIONAL", Prefix: "OPS", Nama: "Staf Operasional",
@@ -141,32 +141,39 @@ var rolesBawaan = []Role{
 // rolesJabatan: role per jabatan karyawan Pusat (Mich, 2026-12-18). Nama role sama dengan jabatan.
 // Hak akses awal menyalin role bawaan terdekat dan ditandai Tebakan sampai dikonfirmasi tim pusat.
 var rolesJabatanDasar = []Role{
-	jabatan("MANAGER_BISNIS", "MBS", "Manager Bisnis", "MANAJER"),
-	jabatan("ADMIN_COLL_BISNIS", "ACB", "Admin Coll & Bisnis", "ADMIN_BISNIS"),
 	jabatan("MANAGER_KEUANGAN", "MKE", "Manager Keuangan", "MANAJER"),
-	jabatan("ADMIN_KEUANGAN", "AKE", "Admin Keuangan", "KEUANGAN"),
-	jabatan("ADMIN_KOPERASI", "AKO", "Admin Koperasi", "KEUANGAN"),
-	jabatan("MANAGER_INTERNAL_CONTROL", "MIC", "Manager Internal Control", "MANAJER"),
-	jabatan("ADMIN_INTERNAL_CONTROL", "AIC", "Admin Internal Control", "KEUANGAN"),
-	jabatan("MANAGER_AUDIT_INTERNAL", "MAI", "Manager Audit Internal", "MANAJER"),
-	jabatan("ADMIN_AUDIT_INTERNAL", "AAI", "Admin Audit Internal", "KEUANGAN"),
-	jabatan("SPV_OPERASIONAL", "SPV", "SPV Operasional", "OPERASIONAL"),
-	jabatan("KADEPT_COLLECTION", "KDC", "Kadept.Collection", "MANAJER"),
-	jabatan("COLLECTION_OPERASIONAL", "COP", "Collection- Operasional", "OPERASIONAL"),
-	jabatan("ADMIN_OPERASIONAL", "AOP", "Admin Operasional", "OPERASIONAL"),
-	jabatan("MANAGER_SDM_SARANA", "MSS", "Manager SDM & Sarana", "MANAJER_SDM"),
-	jabatan("ADMIN_SDM_SARANA", "ASS", "Admin SDM & Sarana", "ADMIN_SDM"),
-	jabatan("ADMIN_SARANA", "ASA", "Admin Sarana", "ADMIN_SARANA_PRASARANA"),
-	jabatan("STAFF_SARANA", "SSA", "Staff Sarana", "ADMIN_SARANA_PRASARANA"),
-	jabatan("IT", "ITU", "IT", "SDM"),
-	jabatan("SEKRETARIATAN", "SKR", "Sekretariatan", "SDM"),
+	jabatan("ASMAN_ADMIN_BISNIS", "AAB", "Asman Admin Bisnis", "ADMIN_BISNIS"),
+	jabatan("ASMAN_ADMINISTRASI_KREDIT", "AAK", "Asman Administrasi Kredit", "OPERASIONAL"),
+	jabatan("ASMAN_KEUANGAN", "AKU", "Asman Keuangan", "KEUANGAN"),
+	jabatan("ASMAN_PEMASARAN", "APM", "Asman Pemasaran", "ADMIN_BISNIS"),
+	jabatan("ASMAN_SDM", "ASM", "Asman SDM", "ADMIN_SDM"),
+	jabatan("ASMAN_SARANA", "ASR", "Asman Sarana", "ADMIN_SARANA_PRASARANA"),
+	jabatan("ASMAN_VERIFIKASI", "AVF", "Asman Verifikasi", "OPERASIONAL"),
+	jabatan("DRIVER", "DRV", "Driver", "SDM"),
+	jabatan("KADIV_BISNIS", "KBS", "Kadiv Bisnis", "MANAJER"),
+	jabatan("KADIV_COLLECTION_BANPOT", "KCB", "Kadiv Collection & Banpot", "MANAJER"),
+	jabatan("KADIV_OPERASIONAL", "KOP", "Kadiv Operasional", "MANAJER"),
+	jabatan("MANAGER_AUDIT_REMEDIAL", "MAR", "Manager Audit & Remedial", "MANAJER"),
+	jabatan("OFFICE_BOY", "OBY", "Office Boy", "SDM"),
+	jabatan("STAFF_ADMIN_BISNIS", "SAB", "Staff Admin Bisnis", "ADMIN_BISNIS"),
+	jabatan("STAFF_ADMIN_UMUM", "SAU", "Staff Admin Umum", "SDM"),
+	jabatan("STAFF_ADMIN_UMUM_DIREKTUR_BANPOT", "SAD", "Staff Admin Umum Direktur Banpot dan Collection", "OPERASIONAL"),
+	jabatan("STAFF_AUDIT_REMEDIAL", "SAR", "Staff Audit & Remedial", "KEUANGAN"),
+	jabatan("STAFF_COLLECTION", "SCO", "Staff Collection", "OPERASIONAL"),
+	jabatan("STAFF_DAFNOM", "SDF", "Staff Dafnom", "OPERASIONAL"),
+	jabatan("STAFF_FLAGGING_MUTASI", "SFM", "Staff Flagging & Mutasi", "OPERASIONAL"),
+	jabatan("STAFF_IT", "SIT", "Staff IT", "SDM"),
+	jabatan("STAFF_KELEMBAGAAN", "SKL", "Staff Kelembagaan", "KEUANGAN"),
+	jabatan("STAFF_PEMASARAN", "SPM", "Staff Pemasaran", "ADMIN_BISNIS"),
+	jabatan("STAFF_PEMBERKASAN", "SPB", "Staff Pemberkasan", "OPERASIONAL"),
+	jabatan("STAFF_SDM_GA", "SGA", "Staff SDM & GA", "SDM"),
+	jabatan("STAFF_SARANA_KANTOR", "SSK", "Staff Sarana Kantor", "ADMIN_SARANA_PRASARANA"),
 }
 
 // rolesJabatan: rolesJabatanDasar ditambah hak akses khusus per role (Mich, 2026-12-18):
-// Manager Bisnis ikut mengelola Form dan Daftar Pengajuan.
 // Manager Keuangan boleh membuka Gaji dan Periode Gaji (Mich, 2026-12-19; hanya lihat, tidak ikut kelola gaji).
+// Role Manager Bisnis (dengan hak Form dan Daftar Pengajuan) dihapus 2026-12-22 karena jabatannya tidak ada di karyawan.csv.
 var rolesJabatan = tambahAksesRole(rolesJabatanDasar, map[string][]string{
-	"MANAGER_BISNIS":   {"pelayanan/daftar-pengajuan", "pelayanan/form-pengajuan"},
 	"MANAGER_KEUANGAN": {"sdm/gaji", "sdm/periode-gaji"},
 })
 

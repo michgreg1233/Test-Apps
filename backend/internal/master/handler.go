@@ -46,11 +46,23 @@ func allowed(w http.ResponseWriter, r *http.Request) (string, auth.User, bool) {
 		auth.WriteJSON(w, http.StatusNotFound, map[string]string{"error": "Data tidak ditemukan"})
 		return "", u, false
 	}
-	if !auth.CanView(u, page) {
+	if !auth.CanView(u, page) && !bolehBacaPengajuanVerifikator(entity, u) {
 		auth.WriteJSON(w, http.StatusForbidden, map[string]string{"error": "Anda tidak punya akses ke data ini"})
 		return "", u, false
 	}
 	return entity, u, true
+}
+
+// bolehBacaPengajuanVerifikator: akun dengan akses Daftar Verifikasi boleh MEMBACA daftar pengajuan
+// (popup Periksa, Mich 2026-12-22). Hanya baca: penulisan tetap dicek di manager() dengan kunci pelayanan/daftar-pengajuan.
+func bolehBacaPengajuanVerifikator(entity string, u auth.User) bool {
+	return entity == "pengajuan" && punyaBacaVerifikasi(u)
+}
+
+// punyaBacaVerifikasi: akun Daftar Verifikasi atau Daftar Komite boleh MEMBACA data pengajuan dan berkasnya
+// (popup Periksa yang sama, Mich 2026-12-22). Tulis tetap dicek dengan kunci masing-masing.
+func punyaBacaVerifikasi(u auth.User) bool {
+	return auth.CanView(u, halamanVerifikasi) || auth.CanView(u, halamanKomite)
 }
 
 // List: GET /api/master/{entity} → {rows, contoh, bisa_kelola}

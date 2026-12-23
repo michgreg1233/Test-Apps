@@ -74,71 +74,7 @@ var areaImpor = []string{
 	"BANDUNG RAYA", "JATENG 1", "JATENG 2", "NTB", "PRIANGAN TIMUR", "SEMARANG RAYA",
 	"SULAWESI", "SUMBANGSEL", "NTT", "DKI", "BALI", "MALUKU UTARA", "AREA PUSAT",
 	"LAMPUNG", "SULAWESI TENGGARA", "SULAWESI SELATAN", "PAPUA", "BALI NTB", "SORONG",
-	"PAPUA", "JAWA TIMUR", "JAWA BARAT", "KALIMANTAN", "JATIM",
-}
-
-// unitImpor: daftar unit pelayanan dari Mich (2026-12-16). Ditambahkan sekali saat server mulai.
-var unitImpor = []string{
-	"BANDUNG",
-	"MAGELANG",
-	"YOGYAKARTA",
-	"PATI",
-	"KENDAL",
-	"PURWOREJO",
-	"KENDARI",
-	"BANJARNEGARA",
-	"TEGAL",
-	"SUMBAWA",
-	"BIMA",
-	"MATARAM",
-	"KLIPANG",
-	"ATAMBUA",
-	"CIAMIS",
-	"GARUT",
-	"PANGANDARAN",
-	"TASIKMALAYA",
-	"SEMARANG",
-	"PARE PARE",
-	"GORONTALO",
-	"MANADO",
-	"PALU",
-	"PALOPO",
-	"BANDAR LAMPUNG",
-	"KOTABUMI",
-	"BANJAR",
-	"BALI",
-	"BATURAJA",
-	"PALEMBANG",
-	"JAKARTA",
-	"MINAHASA SELATAN",
-	"TERNATE",
-	"AGEN",
-	"SOE",
-	"KEFA",
-	"SABU",
-	"ALOR",
-	"ENDE",
-	"LARANTUKA",
-	"LABUAN BAJO",
-	"LAMPUNG",
-	"METRO",
-	"MAKASSAR",
-	"BIAK",
-	"LINGARAN",
-	"SALATIGA",
-	"SORONG",
-	"JEMBER",
-	"SITU BONDO",
-	"SUBANG",
-	"GARUT",
-	"BANTEN",
-	"SAMARINDA",
-	"BLORA",
-	"PURWODADI",
-	"SURABAYA",
-	"KEDIRI",
-	"MADURA",
-	"BOGOR",
+	"JAWA TIMUR", "JAWA BARAT", "KALIMANTAN",
 }
 
 // unitContohLama: unit contoh versi awal. Saat impor, unit ini dihapus lebih dulu;
@@ -165,8 +101,25 @@ func ImportUnitSekali(r Repo) error {
 			return fmt.Errorf("unit contoh %s belum bisa dihapus (masih dipakai AO atau karyawan), impor unit dibatalkan: %w", kode, err)
 		}
 	}
-	for _, nama := range unitImpor {
-		if _, err := r.Create("unit-pelayanan", map[string]string{"nama": nama, "status": AreaActive}); err != nil {
+	// Area di daftar cabang berupa nama (mis. NTT); kolom area menyimpan kodenya (mis. AR-03).
+	areas, err := r.List("area-pelayanan")
+	if err != nil {
+		return err
+	}
+	kodeArea := map[string]string{}
+	for _, a := range areas {
+		kodeArea[fmt.Sprint(a["nama"])] = fmt.Sprint(a["kode"])
+	}
+	for _, c := range cabangImpor {
+		area := ""
+		if c.Area != "" {
+			kode, ok := kodeArea[c.Area]
+			if !ok {
+				return fmt.Errorf("area %q untuk cabang %s tidak ada di daftar area", c.Area, c.Nama)
+			}
+			area = kode
+		}
+		if _, err := r.Create("unit-pelayanan", map[string]string{"nama": c.Nama, "area": area, "status": c.Status}); err != nil {
 			return err
 		}
 	}
@@ -215,10 +168,10 @@ const (
 var StatusKerjaList = []string{StatusKerjaPKWT, StatusKerjaTetap}
 
 // DivisiList: pilihan divisi karyawan (boleh dikosongkan).
-var DivisiList = []string{"BISNIS", "KEUANGAN", "MCS", "OPERASIONAL", "SDM & SARANA", "KESEKRETARIATAN"}
+var DivisiList = []string{"Bisnis", "Collection & Banpot", "Jaringan Pemasaran Area Bandung", "Kepatuhan & Kelembagaan", "Keuangan", "Operasional", "SDM", "ASDIR"}
 
 // updatable: entity yang boleh diubah lewat aplikasi.
-var updatable = map[string]bool{"bank": true, "karyawan": true, "area-pelayanan": true, "unit-pelayanan": true, "pengajuan": true}
+var updatable = map[string]bool{"bank": true, "karyawan": true, "area-pelayanan": true, "unit-pelayanan": true, "pengajuan": true, "account-officer": true}
 
 var statusOpts = []string{"Aktif", "Nonaktif"}
 
@@ -269,7 +222,8 @@ var editable = map[string][]field{
 		{key: "status", label: "Status", options: AreaStatusList, def: AreaActive},
 	},
 	"unit-pelayanan": {
-		{key: "nama", label: "Nama unit", required: true},
+		{key: "nama", label: "Nama cabang", required: true},
+		{key: "area", label: "Area", ref: "area-pelayanan"},
 		{key: "status", label: "Status", options: AreaStatusList, def: AreaActive},
 	},
 	"mitra": {
@@ -281,7 +235,7 @@ var editable = map[string][]field{
 	},
 	"account-officer": {
 		{key: "nama", label: "Nama", required: true},
-		{key: "unit", label: "Unit pelayanan", required: true, ref: "unit-pelayanan"},
+		{key: "cabang", label: "Cabang", kind: "refmulti", ref: "unit-pelayanan"},
 		{key: "telepon", label: "Telepon"},
 		{key: "status", label: "Status", options: []string{"Aktif", "Nonaktif", "Cuti"}, def: "Aktif"},
 	},
@@ -350,7 +304,8 @@ var editable = map[string][]field{
 		{key: "agama", label: "Agama", options: AgamaList},
 		{key: "provinsi_ktp", label: "Provinsi KTP", options: ProvinsiList},
 		{key: "status_perkawinan", label: "Status perkawinan", options: StatusPerkawinanList},
-		{key: "unit_pelayanan", label: "Unit pelayanan", ref: "unit-pelayanan"},
+		{key: "area", label: "Area", ref: "area-pelayanan"},
+		{key: "unit_pelayanan", label: "Cabang", ref: "unit-pelayanan"},
 		{key: "ao", label: "Nama AO", ref: "account-officer"},
 	},
 	"karyawan": {
@@ -360,7 +315,7 @@ var editable = map[string][]field{
 		{key: "divisi", label: "Divisi", options: DivisiList, opsional: true},
 		{key: "penempatan", label: "Penempatan", options: PenempatanList, def: PenempatanPusat},
 		{key: "status_kerja", label: "Status kerja", options: StatusKerjaList, def: StatusKerjaPKWT},
-		{key: "unit", label: "Unit pelayanan", ref: "unit-pelayanan"},
+		{key: "unit", label: "Cabang", ref: "unit-pelayanan"},
 		{key: "tanggal_masuk", label: "Tanggal masuk", date: true},
 		{key: "telepon", label: "Telepon"},
 		{key: "no_rekening", label: "No. Rekening"},
@@ -381,7 +336,7 @@ var refs = map[string]map[string]string{
 var labels = map[string]string{
 	"bank":            "bank",
 	"area-pelayanan":  "area pelayanan",
-	"unit-pelayanan":  "unit pelayanan",
+	"unit-pelayanan":  "cabang",
 	"mitra":           "mitra",
 	"account-officer": "account officer",
 	"karyawan":        "karyawan",
@@ -541,6 +496,15 @@ func validate(entity string, in map[string]string) (Row, []field, error) {
 				return nil, nil, InputError(f.label + " harus berformat tanggal (YYYY-MM-DD)")
 			}
 		}
+		if f.kind == "refmulti" {
+			list := parseRefMulti(v)
+			if len(list) == 0 {
+				// Boleh kosong di sini: AO yang hanya punya cabang nonaktif tetap sah. Minimal satu dicek di cabangAOFinal.
+				list = []string{}
+			}
+			row[f.key] = list
+			continue
+		}
 		if f.kind == "multi" {
 			list, err := parseMulti(f, v)
 			if err != nil {
@@ -582,12 +546,102 @@ func validate(entity string, in map[string]string) (Row, []field, error) {
 			return nil, nil, err
 		}
 	}
+	if entity == "account-officer" {
+		// Kolom unit (wajib, rujukan ke unit) diisi cabang pertama; daftar lengkapnya di cabang.
+		if list, ok := row["cabang"].([]string); ok && len(list) > 0 {
+			row["unit"] = list[0]
+		}
+	}
+	if entity == "unit-pelayanan" {
+		if err := checkUnit(row); err != nil {
+			return nil, nil, err
+		}
+	}
 	if entity == "karyawan" {
 		if err := checkKaryawan(row); err != nil {
 			return nil, nil, err
 		}
 	}
 	return row, fields, nil
+}
+
+// cabangAOFinal menentukan daftar cabang yang disimpan untuk AO.
+//   - form: cabang yang dipilih di form. Cabang baru harus ACTIVE; cabang nonaktif hanya boleh bila sudah terhubung ke AO ini.
+//   - sudah: cabang yang sudah terhubung ke AO ini (kosong untuk AO baru). Cabang yang sudah terhubung dan nonaktif
+//     selalu dipertahankan, walau tidak dipilih di form, supaya relasinya tidak hilang.
+//   - Cabang aktif yang sudah terhubung tetapi tidak dipilih lagi di form dilepas.
+//   - Minimal satu cabang: form ditambah cabang nonaktif yang sudah terhubung. Bila kosong, ditolak.
+//
+// statusDari mengembalikan status cabang menurut kodenya; ok=false bila cabang tidak ada.
+func cabangAOFinal(form, sudah []string, statusDari func(kode string) (string, bool, error)) ([]string, error) {
+	terhubung := map[string]bool{}
+	for _, k := range sudah {
+		terhubung[k] = true
+	}
+	var out []string
+	masuk := map[string]bool{}
+	for _, k := range form {
+		st, ok, err := statusDari(k)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			return nil, InputError(fmt.Sprintf("Cabang %s tidak ditemukan", k))
+		}
+		if st != "ACTIVE" && !terhubung[k] {
+			return nil, InputError(fmt.Sprintf("Cabang %s tidak aktif, tidak bisa dipilih", k))
+		}
+		if !masuk[k] {
+			masuk[k] = true
+			out = append(out, k)
+		}
+	}
+	for _, k := range sudah {
+		if masuk[k] {
+			continue
+		}
+		st, ok, err := statusDari(k)
+		if err != nil {
+			return nil, err
+		}
+		if ok && st != "ACTIVE" { // nonaktif yang sudah terhubung tetap dipertahankan
+			masuk[k] = true
+			out = append(out, k)
+		}
+	}
+	if len(out) == 0 {
+		return nil, InputError("Cabang wajib diisi")
+	}
+	return out, nil
+}
+
+// statusCabang: status cabang di memori menurut kodenya.
+func (s *Store) statusCabang(kode string) (string, bool, error) {
+	i := s.find("unit-pelayanan", kode)
+	if i < 0 {
+		return "", false, nil
+	}
+	return fmt.Sprint(s.data["unit-pelayanan"][i]["status"]), true, nil
+}
+
+// parseRefMulti membaca daftar kode (JSON array atau dipisah koma), mis. cabang AO. Kode dibuat huruf besar,
+// tanpa duplikat, dan urutannya tetap.
+func parseRefMulti(v string) []string {
+	var raw []string
+	if err := json.Unmarshal([]byte(v), &raw); err != nil {
+		raw = strings.Split(v, ",")
+	}
+	seen := map[string]bool{}
+	var out []string
+	for _, x := range raw {
+		x = strings.ToUpper(strings.TrimSpace(x))
+		if x == "" || seen[x] {
+			continue
+		}
+		seen[x] = true
+		out = append(out, x)
+	}
+	return out
 }
 
 // parseMulti membaca pilihan checklist (JSON array), mis. kantor bayar.
@@ -796,10 +850,20 @@ func checkBank(row Row) error {
 }
 
 // checkKaryawan: karyawan Cabang wajib punya unit pelayanan; karyawan Pusat tidak memakai unit.
+// checkUnit: cabang aktif wajib punya area; cabang nonaktif boleh tanpa area (area belum dipetakan).
+func checkUnit(row Row) error {
+	status, _ := row["status"].(string)
+	area, _ := row["area"].(string)
+	if status == "ACTIVE" && area == "" {
+		return InputError("Area wajib diisi untuk cabang aktif")
+	}
+	return nil
+}
+
 func checkKaryawan(row Row) error {
 	if row["penempatan"] == PenempatanCabang {
 		if v, _ := row["unit"].(string); v == "" {
-			return InputError("Unit pelayanan wajib diisi untuk karyawan cabang")
+			return InputError("Cabang wajib diisi untuk karyawan cabang")
 		}
 	} else {
 		delete(row, "unit")
@@ -832,6 +896,26 @@ func (s *Store) Create(entity string, in map[string]string) (Row, error) {
 			return nil, InputError(fmt.Sprintf("%s %v tidak ditemukan", f.label, row[f.key]))
 		}
 	}
+	for _, f := range fields {
+		list, ok := row[f.key].([]string)
+		if !ok || f.ref == "" {
+			continue
+		}
+		for _, k := range list {
+			if s.find(f.ref, k) < 0 {
+				return nil, InputError(fmt.Sprintf("%s %v tidak ditemukan", f.label, k))
+			}
+		}
+	}
+	if entity == "account-officer" {
+		form, _ := row["cabang"].([]string)
+		fin, err := cabangAOFinal(form, nil, s.statusCabang)
+		if err != nil {
+			return nil, err
+		}
+		row["cabang"] = fin
+		row["unit"] = fin[0]
+	}
 	row["kode"] = s.nextKode(entity)
 	if entity == "account-officer" {
 		row["jumlah_nasabah"] = 0
@@ -862,6 +946,27 @@ func (s *Store) Update(entity, kode string, in map[string]string) (Row, error) {
 		if v, _ := row[f.key].(string); f.ref != "" && v != "" && s.find(f.ref, v) < 0 {
 			return nil, InputError(fmt.Sprintf("%s %v tidak ditemukan", f.label, row[f.key]))
 		}
+	}
+	for _, f := range fields {
+		list, ok := row[f.key].([]string)
+		if !ok || f.ref == "" {
+			continue
+		}
+		for _, k := range list {
+			if s.find(f.ref, k) < 0 {
+				return nil, InputError(fmt.Sprintf("%s %v tidak ditemukan", f.label, k))
+			}
+		}
+	}
+	if entity == "account-officer" {
+		form, _ := row["cabang"].([]string)
+		sudah, _ := s.data[entity][i]["cabang"].([]string)
+		fin, err := cabangAOFinal(form, sudah, s.statusCabang)
+		if err != nil {
+			return nil, err
+		}
+		row["cabang"] = fin
+		row["unit"] = fin[0]
 	}
 	old := s.data[entity][i]
 	if u, _ := old["username"].(string); u != "" {

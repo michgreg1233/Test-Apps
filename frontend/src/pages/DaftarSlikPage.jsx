@@ -129,7 +129,7 @@ function FormWorkPaperSlik({ row, onClose, onSimpan }) {
     e.preventDefault()
     setSimpan({ kirim: true, galat: '' })
     try {
-      await api.unggahBerkas(row.kode, 'hasil_slik', berkas)
+      if (berkas) await api.unggahBerkas(row.kode, 'hasil_slik', berkas) // Reject boleh tanpa file hasil SLIK
       await api.simpanSlik(row.kode, { status: keputusan.status, keterangan: keputusan.keterangan.trim() })
       onSimpan()
     } catch (err) {
@@ -207,7 +207,7 @@ function FormWorkPaperSlik({ row, onClose, onSimpan }) {
                 <button
                   type="submit"
                   className="btn-primary"
-                  disabled={simpan.kirim || !berkas || !keputusan.status || !keputusan.keterangan.trim()}
+                  disabled={simpan.kirim || (keputusan.status !== 'Reject' && !berkas) || !keputusan.status || !keputusan.keterangan.trim()}
                 >
                   {simpan.kirim ? 'Menyimpan...' : 'Simpan Hasil SLIK'}
                 </button>

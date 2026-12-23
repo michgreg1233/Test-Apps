@@ -88,12 +88,26 @@ func namaVerifikator(daftar []pemegangVerifikator) map[string]string {
 	return out
 }
 
-// statusSlikVerifikasi: OKE bila berkas SLIK pengajuan sudah diunggah, selain itu ANTRI.
-func statusSlikVerifikasi(kode string) string {
-	if _, err := os.Stat(filepath.Join(folderBerkas(kode), "slik"+jenisBerkasList["slik"].ext)); err == nil {
-		return "OKE"
+// statusSlikVerifikasi: status SLIK di Daftar Verifikasi (Mich, 2026-12-22).
+// Hanya OKE bila hasil SLIK (hasil_slik) sudah ada dan status tersimpannya OKE. Bila hasil SLIK ada dan status
+// tersimpannya selain OKE (mis. Reject), yang tampil status tersimpan itu. Selain itu ANTRI, termasuk bila
+// hanya Berkas Slik (slik.pdf) yang sudah diunggah.
+func statusSlikVerifikasi(kode, tersimpan string) string {
+	if !adaBerkas(kode, "hasil_slik") || tersimpan == "" {
+		return "ANTRI"
 	}
-	return "ANTRI"
+	return tersimpan
+}
+
+// adaBerkas: berkas dengan kunci jenis (slik, hasil_slik, ...) sudah ada di folder pengajuan.
+func adaBerkas(kode, kunci string) bool {
+	_, err := os.Stat(filepath.Join(folderBerkas(kode), kunci+jenisBerkasList[kunci].ext))
+	return err == nil
+}
+
+// adaBerkasSlik: Berkas Slik (slik.pdf) sudah diunggah. Dipakai Daftar Approval (approval.go).
+func adaBerkasSlik(kode string) bool {
+	return adaBerkas(kode, "slik")
 }
 
 // lamaAntrianJam: jam penuh sejak pengajuan dibuat sampai kini. nil bila waktu pembuatan tidak terbaca.
@@ -169,7 +183,7 @@ func barisVerifikasi(baris Row, namaUnit map[string]string, kini time.Time) map[
 		"jenis_pinjaman":        baris["jenis_pinjaman"],
 		"status_pembiayaan":     baris["status_pembiayaan"],
 		"status_task":           baris["status_task"],
-		"status_slik":           statusSlikVerifikasi(kode),
+		"status_slik":           statusSlikVerifikasi(kode, teksBaris(baris, "status_slik")),
 		"lama_antrian":          lamaAntrianJam(baris["created_at"], kini),
 		"status_pengajuan_dana": "",
 		"status_komite":         teksBaris(baris, "komite_status"),

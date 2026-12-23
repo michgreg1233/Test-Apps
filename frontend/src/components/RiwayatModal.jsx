@@ -6,12 +6,14 @@ import Modal from './Modal'
 // Riwayat tahap satu pengajuan (Mich, 2026-12-21): semua tahap dalam satu tabel, dibuka dari tombol Riwayat.
 // Setiap entri: tahap, aksi, user yang melakukan, waktu, dan catatan.
 
-const TAHAP = { pelengkapan: 'Pelengkapan Data', verifikasi: 'Verifikasi', komite: 'Komite', pending: 'Pending Verifikasi' }
-const AKSI = { approve: 'Approve', setujui: 'Setujui', tolak: 'Tolak', revisi: 'Revisi', kembalikan: 'Kembalikan' }
+const TAHAP = { pelengkapan: 'Pelengkapan Data', verifikasi: 'Verifikasi', komite: 'Komite', pending: 'Pending Verifikasi', slik: 'Hasil SLIK' }
+const AKSI = { approve: 'Approve', setujui: 'Setujui', tolak: 'Tolak', revisi: 'Revisi', kembalikan: 'Kembalikan', pass: 'Pass', reject: 'Reject' }
 
 // Warna per aksi (Mich, 2026-12-21): merah = Ditolak, kuning = Revisi (dan Kembalikan), hijau = Setujui (dan Approve).
 const WARNA = {
   tolak: { bg: 'var(--danger-light)', teks: 'var(--danger-dark)', garis: '#f6c9c5' },
+  reject: { bg: 'var(--danger-light)', teks: 'var(--danger-dark)', garis: '#f6c9c5' },
+  pass: { bg: '#e7f5ec', teks: '#1e6b3f', garis: '#c4e3d2' },
   revisi: { bg: 'var(--warn-bg)', teks: 'var(--warn-text)', garis: 'var(--warn-border)' },
   kembalikan: { bg: 'var(--warn-bg)', teks: 'var(--warn-text)', garis: 'var(--warn-border)' },
   setujui: { bg: '#e7f5ec', teks: '#1e6b3f', garis: '#c4e3d2' },

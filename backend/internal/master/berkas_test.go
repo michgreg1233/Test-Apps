@@ -23,6 +23,7 @@ func setupBerkas(t *testing.T) (*http.ServeMux, map[string]*http.Cookie) {
 	users.Create("keu", "rahasia1", "Keu", "KEUANGAN")
 	users.Create("bank", "rahasia1", "Admin Bank", "ADMIN_BANK")
 	users.Create("ubank", "rahasia1", "User Bank", "USER_BANK")
+	users.Create("verif", "rahasia1", "Verifikator", "STAFF_VERIFIKATOR")
 	h := auth.NewHandler(users, auth.NewManager("s", time.Hour, false))
 	mh := NewHandler(users, NewStore())
 	mux := http.NewServeMux()
@@ -30,16 +31,20 @@ func setupBerkas(t *testing.T) (*http.ServeMux, map[string]*http.Cookie) {
 	mux.Handle("GET /api/master/{entity}", h.Protect(http.HandlerFunc(mh.List)))
 	mux.Handle("POST /api/master/{entity}", h.Protect(http.HandlerFunc(mh.Create)))
 	mux.Handle("PUT /api/master/{entity}/{kode}", h.Protect(http.HandlerFunc(mh.Update)))
+	mux.Handle("DELETE /api/master/{entity}/{kode}", h.Protect(http.HandlerFunc(mh.Delete)))
 	mux.Handle("GET /api/pengajuan/opsi", h.Protect(http.HandlerFunc(mh.FormOpsi)))
+	mux.Handle("GET /api/pengajuan/ditolak", h.Protect(http.HandlerFunc(mh.DaftarDitolak)))
+	mux.Handle("GET /api/riwayat/{kode}", h.Protect(http.HandlerFunc(mh.RiwayatPengajuan)))
 	mux.Handle("GET /api/master/pengajuan/{kode}/berkas", h.Protect(http.HandlerFunc(mh.ListBerkas)))
 	mux.Handle("PUT /api/master/pengajuan/{kode}/berkas/{jenis}", h.Protect(http.HandlerFunc(mh.UploadBerkas)))
 	mux.Handle("GET /api/master/pengajuan/{kode}/berkas/{jenis}", h.Protect(http.HandlerFunc(mh.GetBerkas)))
 	mux.Handle("DELETE /api/master/pengajuan/{kode}/berkas/{jenis}", h.Protect(http.HandlerFunc(mh.HapusBerkas)))
+	mux.Handle("PUT /api/master/pengajuan/{kode}/berkas/{jenis}/nama", h.Protect(http.HandlerFunc(mh.GantiNamaBerkas)))
 	mux.Handle("GET /api/slik/pengajuan", h.Protect(http.HandlerFunc(mh.DaftarSlik)))
 	mux.Handle("PUT /api/slik/pengajuan/{kode}", h.Protect(http.HandlerFunc(mh.SimpanSlik)))
 	mux.Handle("POST /api/pelengkapan/{kode}/approve", h.Protect(http.HandlerFunc(mh.ApprovePelengkapan)))
 	cookies := map[string]*http.Cookie{}
-	for _, u := range []string{"admin", "abs1", "keu", "bank", "ubank"} {
+	for _, u := range []string{"admin", "abs1", "keu", "bank", "ubank", "verif"} {
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequest("POST", "/api/login", strings.NewReader(`{"username":"`+u+`","password":"rahasia1"}`)))
 		cookies[u] = rec.Result().Cookies()[0]

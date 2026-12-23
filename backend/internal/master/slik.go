@@ -245,16 +245,25 @@ func (h *Handler) SimpanSlik(w http.ResponseWriter, r *http.Request) {
 		auth.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "Data tidak valid"})
 		return
 	}
-	if _, err := os.Stat(filepath.Join(folderBerkas(kode), "hasil_slik"+jenisBerkasList["hasil_slik"].ext)); err != nil {
+	// File hasil SLIK wajib untuk Pass. Untuk Reject tidak wajib (Mich, 2026-12-22); file lama tidak dihapus.
+	fileHasil := ""
+	if _, err := os.Stat(filepath.Join(folderBerkas(kode), "hasil_slik"+jenisBerkasList["hasil_slik"].ext)); err == nil {
+		fileHasil = "hasil_slik" + jenisBerkasList["hasil_slik"].ext
+	} else if strings.TrimSpace(in.Status) != "Reject" {
 		auth.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "Unggah file hasil SLIK terlebih dahulu"})
 		return
 	}
-	ubahan, riwayat, err := rencanaSlik(HasilSlik{Status: in.Status, Keterangan: in.Keterangan, Pemeriksa: u.Username, Pada: time.Now()}, "hasil_slik"+jenisBerkasList["hasil_slik"].ext)
+	ubahan, riwayat, err := rencanaSlik(HasilSlik{Status: in.Status, Keterangan: in.Keterangan, Pemeriksa: u.Username, Pada: time.Now()}, fileHasil)
 	if err != nil {
 		writeErr(w, err)
 		return
 	}
 	if err := h.store.SimpanSlik(kode, ubahan, riwayat); err != nil {
+		writeErr(w, err)
+		return
+	}
+	// Riwayat tahap (Mich, 2026-12-22): hasil SLIK Pass atau Reject masuk Riwayat pengajuan.
+	if err := catatRiwayat(h.store, kode, "slik", strings.ToLower(ubahan.StatusSlik), namaPelaku(u), strings.TrimSpace(in.Keterangan)); err != nil {
 		writeErr(w, err)
 		return
 	}

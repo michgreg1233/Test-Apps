@@ -139,13 +139,25 @@ export default function FormPengajuanIsi({ kode, dariSimulasi: awal = null, onKo
   }, [popup, jenisPreview, kode, berkas])
 
 
-  const set = (key) => (e) => setValues((s) => ({ ...s, [key]: e.target.value }))
+  // Mengganti area mengosongkan cabang dan AO; mengganti cabang mengosongkan AO (pilihannya ikut berubah).
+  const set = (key) => (e) => setValues((s) => ({
+    ...s,
+    [key]: e.target.value,
+    ...(key === 'area' ? { unit_pelayanan: '', ao: '' } : key === 'unit_pelayanan' ? { ao: '' } : {}),
+  }))
   const setTanggal = (key) => (v) => setValues((s) => ({ ...s, [key]: v }))
 
   const pilihanFor = (f) => {
     if (Array.isArray(f.pilihan)) return f.pilihan.map((v) => ({ value: v, label: v }))
-    if (f.pilihan === 'unit') return (opsi.pelayanan?.unit_pelayanan || []).map((u) => ({ value: u.kode, label: u.nama })) // tampil nama unit; yang disimpan tetap kode
-    if (f.pilihan === 'ao') return (opsi.pelayanan?.account_officer || []).map((a) => ({ value: a.kode, label: `${a.nama} (${a.kode})` }))
+    if (f.pilihan === 'area') return (opsi.pelayanan?.area_pelayanan || []).map((a) => ({ value: a.kode, label: a.nama }))
+    // Cabang difilter menurut area yang dipilih. Cabang yang belum dipetakan ke area tidak ikut tersaring.
+    if (f.pilihan === 'unit') return (opsi.pelayanan?.unit_pelayanan || [])
+      .filter((u) => !values.area || !u.area || u.area === values.area)
+      .map((u) => ({ value: u.kode, label: u.nama })) // tampil nama cabang; yang disimpan tetap kode
+    // AO difilter menurut cabang yang dipilih. AO tanpa daftar cabang tidak ikut tersaring.
+    if (f.pilihan === 'ao') return (opsi.pelayanan?.account_officer || [])
+      .filter((a) => !values.unit_pelayanan || !a.cabang?.length || a.cabang.includes(values.unit_pelayanan))
+      .map((a) => ({ value: a.kode, label: a.nama })) // tampil nama AO; yang disimpan tetap kode
     if (f.pilihan === 'simulasi.kelompok_pensiun') return (opsi.simulasi?.kelompok_pensiun || []).map((v) => ({ value: v, label: v }))
     if (f.pilihan === 'simulasi.jenis_pensiunan') return (opsi.simulasi?.jenis_pensiunan || []).map((v) => ({ value: v, label: v }))
     return []
@@ -380,7 +392,7 @@ export default function FormPengajuanIsi({ kode, dariSimulasi: awal = null, onKo
     ? { format: 'PDF atau MP4', accept: '.pdf,.mp4,application/pdf,video/mp4' }
     : BERKAS.find((b) => b.kunci === pilihJenis)
 
-  // Daftar berkas dan form unggah. Tombol Lihat hanya di popup, karena pratinjau hanya ada di popup.
+  // Daftar berkas dan form unggah. Pratinjau dipilih dari panel kanan (tab berkas), tanpa tombol Lihat di tiap baris.
   const berkasMarkup = (
     <div>
       {!kodeAktif && <p className="muted">Simpan Form Pengajuan terlebih dahulu. Setelah tersimpan, berkas bisa diunggah satu per satu.</p>}
@@ -399,11 +411,6 @@ export default function FormPengajuanIsi({ kode, dariSimulasi: awal = null, onKo
               <small className={galat ? 'error-text' : 'muted'} role={galat ? 'alert' : undefined}>{status}</small>
             </div>
             <div style={{ display: 'flex', gap: '6px', flexShrink: 0 }}>
-              {popup && (
-                <button type="button" style={gayaTombolSekunder} onClick={() => setPreviewJenis(b.kunci)} disabled={!info?.ada} aria-label={`Lihat ${b.label}`}>
-                  Lihat
-                </button>
-              )}
               {!popup && !b.readonly && (
                 <>
                   <button type="button" style={gayaTombolSekunder} onClick={() => fileRef.current[b.kunci]?.click()} disabled={!kodeAktif || unggahJenis !== ''} aria-label={`Unggah ${b.label}`}>

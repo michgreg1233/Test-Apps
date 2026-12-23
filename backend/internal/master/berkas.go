@@ -147,11 +147,17 @@ func bolehBerkas(u auth.User, kunci string) bool {
 	return auth.CanView(u, pages["pengajuan"])
 }
 
-// berkasPembuka memeriksa hak dasar (pengajuan atau Daftar SLIK), format kode, dan keberadaan pengajuan.
+// bolehBacaBerkas: membuka (daftar, lihat, unduh) berkas. Akun Daftar Verifikasi boleh membaca semua berkas pengajuan
+// (popup Periksa, Mich 2026-12-22), tetapi tidak boleh menulis: unggah, ganti nama, dan hapus tetap memakai bolehBerkas.
+func bolehBacaBerkas(u auth.User, kunci string) bool {
+	return bolehBerkas(u, kunci) || punyaBacaVerifikasi(u)
+}
+
+// berkasPembuka memeriksa hak dasar (pengajuan, Daftar SLIK, atau Daftar Verifikasi), format kode, dan keberadaan pengajuan.
 // Hak per jenis dicek pemanggil lewat bolehBerkas. Bila gagal, respons sudah ditulis.
 func (h *Handler) berkasPembuka(w http.ResponseWriter, r *http.Request) (string, bool) {
 	u, _ := auth.CurrentUser(r)
-	if !auth.CanView(u, pages["pengajuan"]) && !auth.CanView(u, halamanDaftarSlik) {
+	if !auth.CanView(u, pages["pengajuan"]) && !auth.CanView(u, halamanDaftarSlik) && !punyaBacaVerifikasi(u) {
 		auth.WriteJSON(w, http.StatusForbidden, map[string]string{"error": "Anda tidak punya akses ke pengajuan"})
 		return "", false
 	}
@@ -192,7 +198,7 @@ func (h *Handler) ListBerkas(w http.ResponseWriter, r *http.Request) {
 	nama := bacaNamaBerkas(kode)
 	out := map[string]map[string]any{}
 	for kunci, jenis := range jenisBerkasList {
-		if !bolehBerkas(u, kunci) {
+		if !bolehBacaBerkas(u, kunci) {
 			continue
 		}
 		info := map[string]any{"ada": false, "ukuran": int64(0), "nama": ""}
@@ -205,7 +211,7 @@ func (h *Handler) ListBerkas(w http.ResponseWriter, r *http.Request) {
 	}
 	// Berkas tambahan (Mich, 2026-12-21): setiap entri tambahan yang ada di disk ikut tampil dengan nama aslinya.
 	for kunci := range nama {
-		if !strings.HasPrefix(kunci, prefixTambahan) || !bolehBerkas(u, kunci) {
+		if !strings.HasPrefix(kunci, prefixTambahan) || !bolehBacaBerkas(u, kunci) {
 			continue
 		}
 		jenis, ada := jenisTambahan(kode, kunci)
@@ -318,7 +324,7 @@ func (h *Handler) GetBerkas(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if u, _ := auth.CurrentUser(r); !bolehBerkas(u, kunci) {
+	if u, _ := auth.CurrentUser(r); !bolehBacaBerkas(u, kunci) {
 		auth.WriteJSON(w, http.StatusForbidden, map[string]string{"error": "Anda tidak punya akses ke berkas ini"})
 		return
 	}
@@ -417,15 +423,56 @@ func (h *Handler) FormOpsi(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
+	areas, err := h.store.List("area-pelayanan")
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
 	aos, err := h.store.List("account-officer")
 	if err != nil {
 		writeErr(w, err)
 		return
 	}
 	auth.WriteJSON(w, http.StatusOK, map[string]any{
-		"unit_pelayanan":  pilihAktif(units),
-		"account_officer": pilihAktif(aos),
+		"unit_pelayanan":  pilihCabang(units),
+		"account_officer": pilihAO(aos),
+		"area_pelayanan":  pilihAktif(areas),
 	})
+}
+
+// pilihCabang: cabang yang aktif, dengan area-nya (kosong bila belum dipetakan ke area).
+func pilihCabang(rows []Row) []map[string]any {
+	out := []map[string]any{}
+	for _, r := range rows {
+		s, _ := r["status"].(string)
+		if s == "INACTIVE" || s == "Nonaktif" || s == "Cuti" {
+			continue
+		}
+		kode, _ := r["kode"].(string)
+		nama, _ := r["nama"].(string)
+		area, _ := r["area"].(string)
+		out = append(out, map[string]any{"kode": kode, "nama": nama, "area": area})
+	}
+	return out
+}
+
+// pilihAO: AO yang aktif, dengan daftar cabangnya.
+func pilihAO(rows []Row) []map[string]any {
+	out := []map[string]any{}
+	for _, r := range rows {
+		s, _ := r["status"].(string)
+		if s == "INACTIVE" || s == "Nonaktif" || s == "Cuti" {
+			continue
+		}
+		kode, _ := r["kode"].(string)
+		nama, _ := r["nama"].(string)
+		cabang, _ := r["cabang"].([]string)
+		if cabang == nil {
+			cabang = []string{}
+		}
+		out = append(out, map[string]any{"kode": kode, "nama": nama, "cabang": cabang})
+	}
+	return out
 }
 
 // pilihAktif: baris dengan status aktif (ACTIVE untuk unit, Aktif/Cuti tidak termasuk untuk AO nonaktif).

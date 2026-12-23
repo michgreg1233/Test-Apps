@@ -91,27 +91,42 @@ func BacaCSVKaryawan(path string) ([]BarisKaryawanCSV, error) {
 }
 
 // PeranJabatan: jabatan karyawan (huruf kecil, spasi dirapikan) → kode role. Nama role sama dengan jabatannya.
+// Disesuaikan dengan karyawan.csv (Mich, 2026-12-22). Jabatan yang sudah ada role di kode memakai role itu
+// (mis. Account Officer → AO, Manager SDM → Manajer SDM, Staff keuangan → Staf Keuangan, Asisten Direksi → ASDIR).
+// Jabatan lain punya role jabatan sendiri di roles.go (rolesJabatanDasar).
 var PeranJabatan = map[string]string{
-	"manager bisnis":           "MANAGER_BISNIS",
-	"admin bisnis":             "ADMIN_BISNIS",
-	"admin coll & bisnis":      "ADMIN_COLL_BISNIS",
-	"manager keuangan":         "MANAGER_KEUANGAN",
-	"admin keuangan":           "ADMIN_KEUANGAN",
-	"admin koperasi":           "ADMIN_KOPERASI",
-	"manager internal control": "MANAGER_INTERNAL_CONTROL",
-	"admin internal control":   "ADMIN_INTERNAL_CONTROL",
-	"manager audit internal":   "MANAGER_AUDIT_INTERNAL",
-	"admin audit internal":     "ADMIN_AUDIT_INTERNAL",
-	"spv operasional":          "SPV_OPERASIONAL",
-	"kadept.collection":        "KADEPT_COLLECTION",
-	"collection- operasional":  "COLLECTION_OPERASIONAL",
-	"admin operasional":        "ADMIN_OPERASIONAL",
-	"manager sdm & sarana":     "MANAGER_SDM_SARANA",
-	"admin sdm & sarana":       "ADMIN_SDM_SARANA",
-	"admin sarana":             "ADMIN_SARANA",
-	"staff sarana":             "STAFF_SARANA",
-	"it":                       "IT",
-	"sekretariatan":            "SEKRETARIATAN",
+	"account officer":           "AO",
+	"asisten direktur":          "ASDIR",
+	"asman admin bisnis":        "ASMAN_ADMIN_BISNIS",
+	"asman administrasi kredit": "ASMAN_ADMINISTRASI_KREDIT",
+	"asman keuangan":            "ASMAN_KEUANGAN",
+	"asman pemasaran":           "ASMAN_PEMASARAN",
+	"asman sdm":                 "ASMAN_SDM",
+	"asman sarana":              "ASMAN_SARANA",
+	"asman verifikasi":          "ASMAN_VERIFIKASI",
+	"driver":                    "DRIVER",
+	"kadiv bisnis":              "KADIV_BISNIS",
+	"kadiv collection & banpot": "KADIV_COLLECTION_BANPOT",
+	"kadiv operasional":         "KADIV_OPERASIONAL",
+	"manager audit & remedial":  "MANAGER_AUDIT_REMEDIAL",
+	"manager keuangan":          "MANAGER_KEUANGAN",
+	"manager sdm":               "MANAJER_SDM",
+	"office boy":                "OFFICE_BOY",
+	"staff admin bisnis":        "STAFF_ADMIN_BISNIS",
+	"staff admin umum":          "STAFF_ADMIN_UMUM",
+	"staff admin umum direktur banpot dan collection": "STAFF_ADMIN_UMUM_DIREKTUR_BANPOT",
+	"staff audit & remedial":                          "STAFF_AUDIT_REMEDIAL",
+	"staff collection":                                "STAFF_COLLECTION",
+	"staff dafnom":                                    "STAFF_DAFNOM",
+	"staff flagging & mutasi":                         "STAFF_FLAGGING_MUTASI",
+	"staff it":                                        "STAFF_IT",
+	"staff kelembagaan":                               "STAFF_KELEMBAGAAN",
+	"staff keuangan":                                  "KEUANGAN",
+	"staff pemasaran":                                 "STAFF_PEMASARAN",
+	"staff pemberkasan":                               "STAFF_PEMBERKASAN",
+	"staff sdm & ga":                                  "STAFF_SDM_GA",
+	"staff sarana kantor":                             "STAFF_SARANA_KANTOR",
+	"staff verifikasi":                                "STAFF_VERIFIKATOR",
 }
 
 // PeranUntukJabatan mengembalikan kode role untuk jabatan. ok = false bila jabatan belum punya role.
@@ -120,21 +135,37 @@ func PeranUntukJabatan(jabatan string) (string, bool) {
 	return kode, ok
 }
 
-// ImporKaryawanAwal mengimpor karyawan dari CSV bila tabel karyawan masih kosong, lalu membuat akun
-// untuk karyawan Pusat yang aktif (role dari jabatan, kata sandi dari password). Mengembalikan jumlah karyawan yang dimasukkan.
+// BarisDataKaryawanAwal: salinan DataKaryawanAwal dalam bentuk BarisKaryawanCSV. Nomor = nomor baris di CSV
+// (baris 1 = header, data mulai baris 2), supaya pesan kesalahan impor cocok dengan karyawan.csv.
+func BarisDataKaryawanAwal() []BarisKaryawanCSV {
+	out := make([]BarisKaryawanCSV, 0, len(DataKaryawanAwal))
+	for i, isi := range DataKaryawanAwal {
+		salinan := make(map[string]string, len(isi))
+		for k, v := range isi {
+			salinan[k] = v
+		}
+		out = append(out, BarisKaryawanCSV{Nomor: i + 2, Isi: salinan})
+	}
+	return out
+}
+
+// ImporKaryawanAwal mengimpor karyawan dari DataKaryawanAwal (ada di kode) bila tabel karyawan masih kosong,
+// lalu membuat akun untuk karyawan Pusat yang aktif (role dari jabatan, kata sandi dari password).
+// Mengembalikan jumlah karyawan yang dimasukkan. Tidak membaca file apa pun saat server berjalan.
 // Semua baris dicek dulu; kalau ada yang tidak valid, tidak ada yang disimpan.
 // khusus: kode karyawan → kode role yang dipaksa (mis. KRY-028 → ASDIR). Hanya untuk karyawan yang dibuatkan akun di sini.
-func ImporKaryawanAwal(store Repo, users auth.Users, csvPath, password string, khusus map[string]string) (int, error) {
+func ImporKaryawanAwal(store Repo, users auth.Users, password string, khusus map[string]string) (int, error) {
+	return importKaryawanAwalDari(store, users, BarisDataKaryawanAwal(), password, khusus)
+}
+
+// importKaryawanAwalDari: isi ImporKaryawanAwal untuk baris yang diberikan (dipakai tes dengan data uji).
+func importKaryawanAwalDari(store Repo, users auth.Users, baris []BarisKaryawanCSV, password string, khusus map[string]string) (int, error) {
 	existing, err := store.List("karyawan")
 	if err != nil {
 		return 0, err
 	}
 	if len(existing) > 0 {
 		return 0, nil // sudah ada karyawan: impor awal tidak dijalankan lagi
-	}
-	baris, err := BacaCSVKaryawan(csvPath)
-	if err != nil {
-		return 0, fmt.Errorf("membaca %s: %w", csvPath, err)
 	}
 	gagal := 0
 	for _, b := range baris {
@@ -165,7 +196,7 @@ func ImporKaryawanAwal(store Repo, users auth.Users, csvPath, password string, k
 		kode := fmt.Sprint(row["kode"])
 		jabatan := fmt.Sprint(row["jabatan"])
 		role, ok := PeranUntukJabatan(jabatan)
-		bolehAdmin := false
+		bolehAdmin := ok && role == auth.RoleAdmin // jabatan yang dipetakan ke ASDIR boleh jadi Asisten Direktur
 		if r, dipaksa := khusus[kode]; dipaksa {
 			role, ok, bolehAdmin = r, true, true // role khusus dari KARYAWAN_ROLE_KHUSUS, boleh Asisten Direktur
 		}

@@ -2,15 +2,18 @@
 // Data diambil dari GET /api/master/{entity}.
 const status = { key: 'status', label: 'Status', type: 'status' }
 
-// Pilihan divisi karyawan dan jabatan yang sesuai tiap divisi (Mich, 2026-12-17).
-export const DIVISI_LIST = ['BISNIS', 'KEUANGAN', 'MCS', 'OPERASIONAL', 'SDM & SARANA', 'KESEKRETARIATAN']
+// Pilihan divisi karyawan dan jabatan per divisi. Sama dengan DivisiList di backend dan data karyawan awal
+// (karyawan_data.go, 2026-12-22). Nilai lama (BISNIS, KEUANGAN, MCS, dst.) sudah tidak dipakai.
+export const DIVISI_LIST = ['Bisnis', 'Collection & Banpot', 'Jaringan Pemasaran Area Bandung', 'Kepatuhan & Kelembagaan', 'Keuangan', 'Operasional', 'SDM', 'ASDIR']
 export const JABATAN_PER_DIVISI = {
-  BISNIS: ['Manager Bisnis', 'Admin Coll & Bisnis', 'Admin Bisnis'],
-  KEUANGAN: ['Manager Keuangan', 'Admin Keuangan', 'Admin Koperasi'],
-  MCS: ['Manager Internal Control', 'Admin Internal Control', 'Manager Audit Internal', 'Admin Audit Internal'],
-  OPERASIONAL: ['SPV Operasional', 'Kadept. Collection', 'Collection- Operasional', 'Admin Operasional'],
-  'SDM & SARANA': ['Manager SDM & sarana', 'Admin SDM & sarana', 'Admin Sarana', 'Staff Sarana', 'IT'],
-  KESEKRETARIATAN: ['Sekretariatan'],
+  ASDIR: ['Asisten Direktur'],
+  Bisnis: ['Asman Admin Bisnis', 'Asman Pemasaran', 'Kadiv Bisnis', 'Staff Admin Bisnis', 'Staff Pemasaran'],
+  'Collection & Banpot': ['Kadiv Collection & Banpot', 'Staff Admin Umum Direktur Banpot dan Collection', 'Staff Collection', 'Staff Flagging & Mutasi', 'Staff IT'],
+  'Jaringan Pemasaran Area Bandung': ['Account Officer'],
+  'Kepatuhan & Kelembagaan': ['Manager Audit & Remedial', 'Staff Admin Umum', 'Staff Audit & Remedial', 'Staff Kelembagaan'],
+  Keuangan: ['Asman Keuangan', 'Manager Keuangan', 'Staff keuangan'],
+  Operasional: ['Asman Administrasi Kredit', 'Asman Verifikasi', 'Kadiv Operasional', 'Staff Dafnom', 'Staff Pemberkasan', 'Staff Verifikasi'],
+  SDM: ['Asman Sarana', 'Asman SDM', 'Driver', 'Manager SDM', 'Office Boy', 'Staff Sarana Kantor', 'Staff SDM & GA'],
 }
 
 export const TABLES = {
@@ -51,7 +54,8 @@ export const TABLES = {
   ],
   'unit-pelayanan': [
     { key: 'kode', label: 'Kode' },
-    { key: 'nama', label: 'Nama Unit' },
+    { key: 'nama', label: 'Nama Cabang' },
+    { key: 'area_nama', label: 'Area Pelayanan' },
     { key: 'status', label: 'Status', type: 'status' },
   ],
   mitra: [
@@ -77,7 +81,7 @@ export const TABLES = {
     { key: 'plafon', label: 'Plafon', type: 'rupiah' },
     { key: 'angsuran', label: 'Angsuran', type: 'rupiah' },
     { key: 'terima_bersih', label: 'Total Pencairan', type: 'rupiah' },
-    { key: 'unit_pelayanan_nama', label: 'Unit Pelayanan' },
+    { key: 'unit_pelayanan_nama', label: 'Cabang' },
     { key: 'ao', label: 'Nama AO' },
     { key: 'status', label: 'Status' },
     { key: 'dibuat_oleh', label: 'Dibuat Oleh' },
@@ -90,7 +94,7 @@ export const TABLES = {
     { key: 'divisi', label: 'Divisi' },
     { key: 'penempatan', label: 'Penempatan' },
     { key: 'status_kerja', label: 'Status Kerja' },
-    { key: 'unit_nama', label: 'Unit Pelayanan' },
+    { key: 'unit_nama', label: 'Cabang' },
     { key: 'akun', label: 'Akun Login' },
     { key: 'tanggal_masuk', label: 'Tanggal Masuk', type: 'date' },
     { key: 'telepon', label: 'Telepon' },
@@ -99,7 +103,7 @@ export const TABLES = {
   'account-officer': [
     { key: 'kode', label: 'Kode AO' },
     { key: 'nama', label: 'Nama' },
-    { key: 'unit_nama', label: 'Unit Pelayanan' },
+    { key: 'cabang_nama', label: 'Cabang', type: 'list' }, // daftar dipisah koma, tidak menempel
     { key: 'telepon', label: 'Telepon' },
     { key: 'jumlah_nasabah', label: 'Jumlah Nasabah', type: 'number' },
     status,
@@ -181,11 +185,12 @@ export const FORMS = {
     ],
   },
   'unit-pelayanan': {
-    title: 'Unit Pelayanan',
+    title: 'Cabang',
     idKey: 'kode',
     canEdit: true,
     fields: [
-      { key: 'nama', label: 'Nama Unit', required: true },
+      { key: 'nama', label: 'Nama Cabang', required: true },
+      { key: 'area', label: 'Area Pelayanan', type: 'select', ref: 'area-pelayanan', hint: 'Menentukan area cabang. Boleh dikosongkan bila belum dipetakan.' },
       { key: 'status', label: 'Status', type: 'select', options: ['ACTIVE', 'INACTIVE'], required: true, initial: 'ACTIVE' },
     ],
   },
@@ -224,7 +229,7 @@ export const FORMS = {
         key: 'status_kerja', label: 'Status Kerja', type: 'select', options: ['PKWT', 'Tetap'], required: true, initial: 'PKWT',
       },
       {
-        key: 'unit', label: 'Unit Pelayanan', type: 'select', ref: 'unit-pelayanan', hint: 'Wajib diisi untuk karyawan Cabang. Untuk Pusat dikunci.',
+        key: 'unit', label: 'Cabang', type: 'select', ref: 'unit-pelayanan', hint: 'Wajib diisi untuk karyawan Cabang. Untuk Pusat dikunci.',
         lockIf: (values) => values.penempatan !== 'Cabang',
       },
       { key: 'tanggal_masuk', label: 'Tanggal Masuk', type: 'date' },
@@ -235,10 +240,23 @@ export const FORMS = {
   },
   'account-officer': {
     title: 'Account Officer',
+    canEdit: true,
     idKey: 'kode',
     fields: [
       { key: 'nama', label: 'Nama', required: true },
-      { key: 'unit', label: 'Unit Pelayanan', type: 'select', ref: 'unit-pelayanan', required: true },
+      // Area hanya untuk menyaring pilihan Cabang (tidak disimpan di AO). Mengganti area mengosongkan cabang yang dipilih.
+      {
+        key: 'area', label: 'Area Pelayanan', type: 'select', ref: 'area-pelayanan', required: true,
+        hint: 'Pilih area dulu, lalu cabangnya.', fill: () => ({ cabang: [] }),
+      },
+      {
+        key: 'cabang', label: 'Cabang', type: 'multi', ref: 'unit-pelayanan', required: true,
+        // Hanya cabang aktif dari area yang dipilih. Cabang nonaktif yang sudah terhubung tetap tersimpan di server.
+        refFilter: (r, values) => r.status === 'ACTIVE' && (!values.area || r.area === values.area),
+        // Daftar Cabang disembunyikan sampai Area dipilih.
+        hideIf: (values) => !values.area,
+        hint: 'Satu AO boleh melayani lebih dari satu cabang. Hanya cabang aktif dari area yang dipilih.',
+      },
       { key: 'telepon', label: 'Telepon' },
       { ...statusField, options: ['Aktif', 'Nonaktif', 'Cuti'] },
     ],

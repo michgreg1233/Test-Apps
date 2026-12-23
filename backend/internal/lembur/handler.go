@@ -15,11 +15,10 @@ import (
 )
 
 const (
-	pageLembur           = "sdm/pengajuan-lembur"
-	roleManajerSDM       = "MANAJER_SDM"
-	roleAdminSDM         = "ADMIN_SDM"
-	roleManajerSDMSarana = "MANAGER_SDM_SARANA"
-	maksItemLembur       = 200
+	pageLembur     = "sdm/pengajuan-lembur"
+	roleManajerSDM = "MANAJER_SDM"
+	roleAdminSDM   = "ADMIN_SDM"
+	maksItemLembur = 200
 )
 
 // Handler melayani /api/lembur/*. Semua rute harus dibungkus auth.Handler.Protect.
@@ -66,9 +65,9 @@ func bolehKelolaKaryawan(u auth.User) bool {
 	return auth.CanManageEntity(u, "karyawan")
 }
 
-// manajerSDM: Manajer SDM dan Manager SDM & Sarana, yang boleh menyetujui lembur.
+// manajerSDM: Manajer SDM, yang boleh menyetujui lembur.
 func manajerSDM(u auth.User) bool {
-	return u.Role == roleManajerSDM || u.Role == roleManajerSDMSarana
+	return u.Role == roleManajerSDM
 }
 
 // bolehLihatPersetujuan: daftar persetujuan lembur dan daftar pengajuan batch (read-only untuk selain Manajer SDM).

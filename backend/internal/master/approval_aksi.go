@@ -102,7 +102,36 @@ func (s *Store) SetujuiApproval(kode, catatan, pelaku string) error {
 	}
 	baris["approval_status"] = approvalSetujui
 	baris["status_task"] = statusTaskMenungguCheckerAkad
+	s.tambahNasabahTerkunci(teksBaris(baris, "ao")) // jumlah nasabah AO +1 saat approval bank disetujui
 	return nil
+}
+
+// tambahNasabahTerkunci menambah jumlah_nasabah AO +1 (memori). s.mu harus sudah terkunci. AO kosong atau tidak ada dilewati.
+func (s *Store) tambahNasabahTerkunci(kodeAO string) {
+	if kodeAO == "" {
+		return
+	}
+	i := s.find("account-officer", kodeAO)
+	if i < 0 {
+		return
+	}
+	row := s.data["account-officer"][i]
+	row["jumlah_nasabah"] = nasabahInt(row["jumlah_nasabah"]) + 1
+}
+
+// nasabahInt membaca jumlah_nasabah dari berbagai tipe angka (memori bisa int, PostgreSQL bisa int32/int64).
+func nasabahInt(v any) int {
+	switch x := v.(type) {
+	case int:
+		return x
+	case int64:
+		return int(x)
+	case int32:
+		return int(x)
+	case float64:
+		return int(x)
+	}
+	return 0
 }
 
 // TolakApproval (Store di memori): pindah ke Approval Ditolak.
@@ -142,6 +171,11 @@ func (p *PGStore) SetujuiApproval(kode, catatan, pelaku string) error {
 			return err
 		}
 		_, err = tx.Exec(ctx, `UPDATE pengajuan SET approval_status = $2, status_task = $3 WHERE kode = $1`, kode, approvalSetujui, statusTaskMenungguCheckerAkad)
+		if err != nil {
+			return err
+		}
+		// Jumlah nasabah AO +1 saat approval bank disetujui (transaksi yang sama; keputusan hanya bisa sekali, lihat cekBolehApproval).
+		_, err = tx.Exec(ctx, `UPDATE account_officer SET jumlah_nasabah = jumlah_nasabah + 1 WHERE kode = (SELECT ao FROM pengajuan WHERE kode = $1)`, kode)
 		return err
 	})
 }

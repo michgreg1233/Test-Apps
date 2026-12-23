@@ -195,11 +195,11 @@ func testCreateDelete(t *testing.T, users auth.Users, store Repo) {
 
 	for entity, body := range map[string]string{
 		"area-pelayanan":  `{"nama":"Area Baru","bank":"bnk-004"}`,
-		"unit-pelayanan":  `{"nama":"Unit Baru"}`,
+		"unit-pelayanan":  `{"nama":"Unit Baru","status":"INACTIVE"}`,
 		"mitra":           `{"nama":"Mitra Baru"}`,
-		"account-officer": `{"nama":"AO Baru","unit":"UP-0101"}`,
+		"account-officer": `{"nama":"AO Baru","cabang":"UP-0101"}`,
 	} {
-		want := map[string]string{"area-pelayanan": "AR-25", "unit-pelayanan": "UP-0402", "mitra": "MT-005", "account-officer": "AO-001"}[entity]
+		want := map[string]string{"area-pelayanan": "AR-23", "unit-pelayanan": "UP-0402", "mitra": "MT-005", "account-officer": "AO-001"}[entity]
 		if rec := do(mux, admin, "POST", "/api/master/"+entity, body); rec.Code != 201 || kodeOf(rec) != want {
 			t.Errorf("%s: mau 201 %s, dapat %d %s", entity, want, rec.Code, rec.Body)
 		}

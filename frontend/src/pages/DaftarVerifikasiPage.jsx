@@ -41,7 +41,7 @@ const pratinjauHp = () => typeof window !== 'undefined' && window.matchMedia('(m
 const KOLOM = [
   { key: 'nopen', label: 'Nopen' },
   { key: 'nama_ktp', label: 'Nama Debitur' },
-  { key: 'unit_pelayanan', label: 'Unit Pelayanan' },
+  { key: 'unit_pelayanan', label: 'Cabang' },
   { key: 'bank', label: 'Sumber Dana' },
   { key: 'tenor', label: 'Tenor' },
   { key: 'plafon', label: 'Plafon', type: 'rupiah' },
@@ -103,7 +103,8 @@ function LihatSection({ section, data }) {
 
 // Popup Periksa: dua kolom seperti Daftar SLIK. Kiri dua tab (hanya dibaca), kanan pratinjau berkas SLIK.
 // Tidak ada tab keputusan; Setujui ada di tombol baris tabel Verifikator.
-export function PeriksaModal({ row, nama, baru, bisaSetujui, sibuk, onAksi, onClose, keterangan }) {
+// bisaRevisi: tombol Revisi (dipakai Daftar Komite; Daftar Verifikasi tidak punya Revisi).
+export function PeriksaModal({ row, nama, baru, bisaSetujui, bisaRevisi, sibuk, onAksi, onClose, keterangan }) {
   const { user } = useAuth()
   const [tab, setTab] = useState('pinjaman')
   // Data lengkap pengajuan, untuk tab yang hanya dibaca. null = memuat.
@@ -231,6 +232,9 @@ export function PeriksaModal({ row, nama, baru, bisaSetujui, sibuk, onAksi, onCl
           )}
           {/* Footer di bawah pratinjau, rata kanan: Setujui, Tolak, Batal. Setujui dan Tolak meminta catatan dulu. */}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', padding: '10px 12px', borderTop: '1px solid var(--border)' }}>
+            {bisaRevisi && (
+              <button type="button" className="btn-revisi" onClick={() => onAksi('revisi')} disabled={sibuk === row.kode}>Revisi</button>
+            )}
             {bisaSetujui && (
               <button
                 type="button"

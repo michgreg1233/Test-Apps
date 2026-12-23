@@ -261,7 +261,7 @@ export default function TablePage({ menu, sub }) {
                 ))}
               </fieldset>
               {user?.kelola && izinUser.role !== 'ASDIR' && (
-                <div className="row-actions">
+                <div className="izin-tombol">
                   <button
                     type="button"
                     className="btn-small"
@@ -313,6 +313,8 @@ export default function TablePage({ menu, sub }) {
         <Modal title={`Akses menu: ${aksesRole.nama}`} onClose={() => setAksesRole(null)} wide>
           <AksesTree
             akses={aksesRole.akses}
+            salinDari={state.rows}
+            kodeSendiri={aksesRole.kode}
             editable={Boolean(user?.kelola) && aksesRole.kode !== 'ASDIR'}
             onSave={async (akses) => {
               await api.setRoleAkses(aksesRole.kode, akses)

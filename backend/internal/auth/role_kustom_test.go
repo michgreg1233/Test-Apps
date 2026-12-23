@@ -2,6 +2,7 @@ package auth
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -49,14 +50,13 @@ func TestTambahDanHapusRoleKustom(t *testing.T) {
 		t.Errorf("hak akses tidak disalin: %v, mau %v", r.Akses, src.Akses)
 	}
 
-	// Nama yang sama: kode dapat akhiran, awalan lain.
-	r2, err := TambahRoleKustom("Staf Audit", "KEUANGAN")
-	if err != nil {
-		t.Fatal(err)
+	// Nama yang sama: kode sudah dipakai, jadi ditolak dan tidak ada role yang dibuat.
+	sebelum := len(Roles())
+	if _, err := TambahRoleKustom("Staf Audit", "KEUANGAN"); err == nil || !strings.Contains(err.Error(), "sudah dipakai") {
+		t.Fatalf("kode yang sama seharusnya ditolak dengan pesan 'sudah dipakai', dapat err=%v", err)
 	}
-	t.Cleanup(func() { _ = HapusRoleKustom(r2.Kode) })
-	if r2.Kode != "STAF_AUDIT_2" || r2.Prefix == r.Prefix {
-		t.Errorf("role kedua = %+v", r2)
+	if sesudah := len(Roles()); sesudah != sebelum {
+		t.Errorf("jumlah role berubah dari %d ke %d, seharusnya tetap", sebelum, sesudah)
 	}
 
 	// Role bawaan tidak bisa dihapus lewat jalur ini.

@@ -1,42 +1,50 @@
 package master
 
 import (
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/koperasi-cempaka/backend/internal/auth"
 )
 
-const csvAwal = `nama,nip,jabatan,divisi,penempatan,status_kerja,unit,tanggal_masuk,telepon,no_rekening,status
-Ilyas Firdaus,59942037,Manager Bisnis,BISNIS,Pusat,Tetap,,01/12/2025,0821,3607,Aktif
-Aprilia Nasya,86550486,Admin Bisnis,BISNIS,Pusat,PKWT,,01/12/2025,0822,4838,Aktif
-Jabatan Baru,11111111,Jabatan Tanpa Role,BISNIS,Pusat,PKWT,,01/12/2025,0823,4839,Aktif
-`
-
-func tulisCSV(t *testing.T, isi string) string {
-	t.Helper()
-	p := filepath.Join(t.TempDir(), "karyawan.csv")
-	if err := os.WriteFile(p, []byte(isi), 0o644); err != nil {
-		t.Fatal(err)
+// barisUji membuat baris impor dari daftar isi. Nomor mulai dari 2 (data pertama setelah header CSV).
+func barisUji(isi ...map[string]string) []BarisKaryawanCSV {
+	out := make([]BarisKaryawanCSV, 0, len(isi))
+	for i, m := range isi {
+		out = append(out, BarisKaryawanCSV{Nomor: i + 2, Isi: m})
 	}
-	return p
+	return out
+}
+
+func karyawanUji(nama, nip, jabatan, divisi, penempatan string) map[string]string {
+	return map[string]string{
+		"nama": nama, "nip": nip, "jabatan": jabatan, "divisi": divisi, "penempatan": penempatan,
+		"status_kerja": "Tetap", "unit": "", "tanggal_masuk": "2025-12-01",
+		"telepon": "0821", "no_rekening": "3607", "status": "Aktif",
+	}
+}
+
+func dataUjiAwal() []BarisKaryawanCSV {
+	return barisUji(
+		karyawanUji("Ilyas Firdaus", "59942037", "Manager Keuangan", "Keuangan", "Pusat"),
+		karyawanUji("Aprilia Nasya", "86550486", "Staff Dafnom", "Operasional", "Pusat"),
+		karyawanUji("Jabatan Baru", "11111111", "Jabatan Tanpa Role", "Bisnis", "Pusat"),
+	)
 }
 
 func TestImporKaryawanAwal(t *testing.T) { forEachStore(t, testImporKaryawanAwal) }
 
 func testImporKaryawanAwal(t *testing.T, users auth.Users, store Repo) {
-	// CSV tidak valid: tidak ada yang disimpan.
-	rusak := tulisCSV(t, "nama,penempatan\nRusak,Luar Negeri\n")
-	if n, err := ImporKaryawanAwal(store, users, rusak, "12345678", nil); err == nil || n != 0 {
-		t.Fatalf("CSV tidak valid: n=%d err=%v", n, err)
+	// Baris tidak valid: tidak ada yang disimpan.
+	rusak := barisUji(karyawanUji("Rusak", "1", "Staff Dafnom", "Operasional", "Luar Negeri"))
+	if n, err := importKaryawanAwalDari(store, users, rusak, "12345678", nil); err == nil || n != 0 {
+		t.Fatalf("baris tidak valid: n=%d err=%v", n, err)
 	}
 	if rows, _ := store.List("karyawan"); len(rows) != 0 {
 		t.Fatalf("baris tidak valid ikut tersimpan: %d", len(rows))
 	}
 
-	p := tulisCSV(t, csvAwal)
-	n, err := ImporKaryawanAwal(store, users, p, "12345678", map[string]string{"KRY-002": "ASDIR"})
+	khusus := map[string]string{"KRY-002": "ASDIR"}
+	n, err := importKaryawanAwalDari(store, users, dataUjiAwal(), "12345678", khusus)
 	if err != nil || n != 3 {
 		t.Fatalf("impor: n=%d err=%v", n, err)
 	}
@@ -44,7 +52,7 @@ func testImporKaryawanAwal(t *testing.T, users auth.Users, store Repo) {
 	if err != nil {
 		t.Fatalf("akun Ilyas tidak dibuat: %v", err)
 	}
-	if u.Role != "MANAGER_BISNIS" || u.SubRole != auth.SubRoleKaryawan {
+	if u.Role != "MANAGER_KEUANGAN" || u.SubRole != auth.SubRoleKaryawan {
 		t.Errorf("akun Ilyas: role=%s subrole=%s", u.Role, u.SubRole)
 	}
 	if _, err := users.Get("kry-002"); err != nil {
@@ -58,7 +66,7 @@ func testImporKaryawanAwal(t *testing.T, users auth.Users, store Repo) {
 	}
 
 	// Kedua kalinya: tabel sudah berisi, jadi tidak ada yang diulang.
-	if n, err := ImporKaryawanAwal(store, users, p, "12345678", map[string]string{"KRY-002": "ASDIR"}); err != nil || n != 0 {
+	if n, err := importKaryawanAwalDari(store, users, dataUjiAwal(), "12345678", khusus); err != nil || n != 0 {
 		t.Fatalf("impor kedua: n=%d err=%v", n, err)
 	}
 	if rows, _ := store.List("karyawan"); len(rows) != 3 {
@@ -68,14 +76,26 @@ func testImporKaryawanAwal(t *testing.T, users auth.Users, store Repo) {
 
 func TestImporKaryawanAwalTanpaPassword(t *testing.T) {
 	forEachStore(t, func(t *testing.T, users auth.Users, store Repo) {
-		p := tulisCSV(t, csvAwal)
-		if n, err := ImporKaryawanAwal(store, users, p, "", nil); err != nil || n != 3 {
+		if n, err := importKaryawanAwalDari(store, users, dataUjiAwal(), "", nil); err != nil || n != 3 {
 			t.Fatalf("impor tanpa kata sandi: n=%d err=%v", n, err)
 		}
 		if _, err := users.Get("kry-001"); err == nil {
 			t.Error("akun dibuat padahal kata sandi kosong")
 		}
 	})
+}
+
+// Data karyawan yang ada di kode (karyawan_data.go) harus lolos validasi impor semuanya.
+func TestDataKaryawanAwalValid(t *testing.T) {
+	baris := BarisDataKaryawanAwal()
+	if len(baris) == 0 {
+		t.Fatal("DataKaryawanAwal kosong")
+	}
+	for _, b := range baris {
+		if err := CekBarisKaryawan(b.Isi); err != nil {
+			t.Errorf("baris %d (%s) tidak valid: %v", b.Nomor, b.Isi["nama"], err)
+		}
+	}
 }
 
 func TestParseRoleKhusus(t *testing.T) {

@@ -17,7 +17,7 @@ export const MENU = [
       { key: 'daftar-sub-role', label: 'Daftar Sub-Role', table: 'sub-roles' },
       { key: 'daftar-bank', label: 'Daftar Bank', table: 'bank' },
       { key: 'daftar-area-pelayanan', label: 'Daftar Area Pelayanan', table: 'area-pelayanan' },
-      { key: 'daftar-unit-pelayanan', label: 'Daftar Unit Pelayanan', table: 'unit-pelayanan' },
+      { key: 'daftar-unit-pelayanan', label: 'Daftar Cabang', table: 'unit-pelayanan' },
       { key: 'daftar-mitra', label: 'Daftar Mitra', table: 'mitra' },
       { key: 'daftar-account-officer', label: 'Daftar Account Officer', table: 'account-officer' },
     ],
@@ -69,9 +69,7 @@ export const MENU = [
     submenus: [
       { key: 'pengajuan', label: 'Pengajuan Pembiayaan', tebakan: true },
       { key: 'daftar-slik', label: 'Daftar SLIK', page: 'daftar-slik' },
-      { key: 'slik-ditolak', label: 'Daftar SLIK Ditolak', page: 'slik-ditolak' },
       { key: 'daftar-approval', label: 'Daftar Approval', page: 'daftar-approval' },
-      { key: 'approval-ditolak', label: 'Approval Ditolak', page: 'approval-ditolak' },
       { key: 'daftar', label: 'Daftar Pembiayaan', tebakan: true },
       { key: 'angsuran', label: 'Angsuran', tebakan: true },
       { key: 'kolektibilitas', label: 'Kolektibilitas', tebakan: true },
@@ -87,6 +85,8 @@ export const MENU = [
       { key: 'daftar-pengajuan', label: 'Daftar Pengajuan', table: 'pengajuan' },
       { key: 'pelengkapan-data-berkas', label: 'Pelengkapan Data / Berkas', page: 'pelengkapan' },
       { key: 'pending-verifikasi', label: 'Pending Verifikasi', page: 'pending-verifikasi' },
+      { key: 'slik-ditolak', label: 'Daftar SLIK Ditolak', page: 'slik-ditolak' },
+      { key: 'approval-ditolak', label: 'Approval Ditolak', page: 'approval-ditolak' },
     ],
   },
   {

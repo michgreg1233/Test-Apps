@@ -76,9 +76,9 @@ func main() {
 			log.Fatalf("Gagal memuat izin per user: %v", err)
 		}
 		if err := auth.MuatRoleKustomPG(pool); err != nil {
-				log.Fatalf("Gagal memuat role buatan: %v", err)
-			}
-			sarStore = sarana.NewPGStore(pool)
+			log.Fatalf("Gagal memuat role buatan: %v", err)
+		}
+		sarStore = sarana.NewPGStore(pool)
 		sdmStore = sdmdata.NewPGStore(pool)
 		lemburStore = lembur.NewPGStore(pool)
 		// Impor karyawan awal dari CSV dan akun login-nya, hanya bila tabel karyawan masih kosong.
@@ -86,10 +86,10 @@ func main() {
 		if err != nil {
 			log.Fatalf("%v", err)
 		}
-		if n, err := master.ImporKaryawanAwal(store, users, getenv("KARYAWAN_CSV", "../karyawan.csv"), os.Getenv("KARYAWAN_AWAL_PASSWORD"), khusus); err != nil {
+		if n, err := master.ImporKaryawanAwal(store, users, os.Getenv("KARYAWAN_AWAL_PASSWORD"), khusus); err != nil {
 			log.Printf("CATATAN: impor karyawan awal dilewati: %v", err)
 		} else if n > 0 {
-			log.Printf("Impor karyawan awal: %d karyawan dimasukkan dari CSV", n)
+			log.Printf("Impor karyawan awal: %d karyawan dimasukkan dari data kode", n)
 		}
 		log.Println("Penyimpanan: PostgreSQL")
 	} else {
@@ -121,8 +121,8 @@ func main() {
 	mux.HandleFunc("POST /api/logout", h.Logout)
 	mux.Handle("GET /api/me", h.Protect(http.HandlerFunc(h.Me)))
 	mux.Handle("PUT /api/roles/{kode}/akses", h.Protect(http.HandlerFunc(h.SetRoleAkses)))
-		mux.Handle("POST /api/roles", h.Protect(http.HandlerFunc(h.CreateRole)))
-		mux.Handle("DELETE /api/roles/{kode}", h.Protect(http.HandlerFunc(h.DeleteRole)))
+	mux.Handle("POST /api/roles", h.Protect(http.HandlerFunc(h.CreateRole)))
+	mux.Handle("DELETE /api/roles/{kode}", h.Protect(http.HandlerFunc(h.DeleteRole)))
 	mux.Handle("PUT /api/profile", h.Protect(http.HandlerFunc(h.UpdateProfile)))
 	mux.Handle("PUT /api/profile/warna-sidebar", h.Protect(http.HandlerFunc(h.SetWarnaSidebar)))
 	mux.Handle("GET /api/profile/foto", h.Protect(http.HandlerFunc(h.GetFoto)))
@@ -147,6 +147,16 @@ func main() {
 	if err := master.ImportUnitSekali(store); err != nil {
 		log.Printf("CATATAN: daftar unit pelayanan belum bisa diimpor: %v", err)
 	}
+	if n, err := master.SeedAccountOfficerAwal(store); err != nil {
+		log.Printf("CATATAN: account officer awal belum bisa dibuat: %v", err)
+	} else if n > 0 {
+		log.Printf("Account officer awal: %d dibuat", n)
+	}
+	if n, err := master.SeedUserAwal(users, master.DataUserAwal); err != nil {
+		log.Printf("CATATAN: user awal belum bisa dibuat: %v", err)
+	} else if n > 0 {
+		log.Printf("User awal: %d dibuat", n)
+	}
 	mh := master.NewHandler(users, store)
 	h.SetKaryawanSync(master.NewSinkronKaryawan(store)) // user ber-sub-role Karyawan otomatis masuk daftar karyawan
 	mux.Handle("GET /api/master/{entity}", h.Protect(http.HandlerFunc(mh.List)))
@@ -154,6 +164,7 @@ func main() {
 	mux.Handle("PUT /api/master/{entity}/{kode}", h.Protect(http.HandlerFunc(mh.Update)))
 	mux.Handle("DELETE /api/master/{entity}/{kode}", h.Protect(http.HandlerFunc(mh.Delete)))
 	mux.Handle("GET /api/pengajuan/opsi", h.Protect(http.HandlerFunc(mh.FormOpsi)))
+		mux.Handle("GET /api/pengajuan/ditolak", h.Protect(http.HandlerFunc(mh.DaftarDitolak)))
 	mux.Handle("GET /api/master/pengajuan/{kode}/berkas", h.Protect(http.HandlerFunc(mh.ListBerkas)))
 	mux.Handle("PUT /api/master/pengajuan/{kode}/berkas/{jenis}", h.Protect(http.HandlerFunc(mh.UploadBerkas)))
 	mux.Handle("GET /api/master/pengajuan/{kode}/berkas/{jenis}", h.Protect(http.HandlerFunc(mh.GetBerkas)))
@@ -164,25 +175,25 @@ func main() {
 	mux.Handle("GET /api/slik/pengajuan", h.Protect(http.HandlerFunc(mh.DaftarSlik)))
 	mux.Handle("PUT /api/slik/pengajuan/{kode}", h.Protect(http.HandlerFunc(mh.SimpanSlik)))
 
-		// Operasional › Daftar Verifikasi: antrian dan tabel Verifikator 1-3.
-		mux.Handle("GET /api/verifikasi", h.Protect(http.HandlerFunc(mh.DaftarVerifikasi)))
-		mux.Handle("POST /api/verifikasi/{kode}/periksa", h.Protect(http.HandlerFunc(mh.PeriksaVerifikasi)))
-		mux.Handle("POST /api/verifikasi/{kode}/setujui", h.Protect(http.HandlerFunc(mh.SetujuiVerifikasi)))
-		mux.Handle("POST /api/verifikasi/{kode}/tolak", h.Protect(http.HandlerFunc(mh.TolakVerifikasi)))
-		mux.Handle("POST /api/pending/{kode}/kembalikan", h.Protect(http.HandlerFunc(mh.KembalikanPending)))
-		mux.Handle("GET /api/riwayat/{kode}", h.Protect(http.HandlerFunc(mh.RiwayatPengajuan)))
-		// Bank > Daftar Approval: pengajuan ber-SLIK yang sudah disetujui Komite (hanya baca).
-		mux.Handle("GET /api/approval", h.Protect(http.HandlerFunc(mh.DaftarApproval)))
-		mux.Handle("POST /api/approval/{kode}/setujui", h.Protect(http.HandlerFunc(mh.SetujuiApproval)))
-		mux.Handle("POST /api/approval/{kode}/tolak", h.Protect(http.HandlerFunc(mh.TolakApproval)))
-		mux.Handle("GET /api/checker-akad", h.Protect(http.HandlerFunc(mh.DaftarCheckerAkad)))
-		// Operasional › Daftar Komite: Revisi mengembalikan ke verifikator, Tolak memberi status Ditolak.
-		mux.Handle("POST /api/komite/{kode}/revisi", h.Protect(http.HandlerFunc(mh.RevisiKomite)))
-		mux.Handle("POST /api/komite/{kode}/setujui", h.Protect(http.HandlerFunc(mh.SetujuiKomite)))
-		mux.Handle("POST /api/komite/{kode}/tolak", h.Protect(http.HandlerFunc(mh.TolakKomite)))
-		mux.Handle("GET /api/pelengkapan", h.Protect(http.HandlerFunc(mh.DaftarPelengkapan)))
-		mux.Handle("POST /api/pelengkapan/{kode}/approve", h.Protect(http.HandlerFunc(mh.ApprovePelengkapan)))
-		mux.Handle("GET /api/dashboard/operasional", h.Protect(http.HandlerFunc(mh.DashboardOperasional)))
+	// Operasional › Daftar Verifikasi: antrian dan tabel Verifikator 1-3.
+	mux.Handle("GET /api/verifikasi", h.Protect(http.HandlerFunc(mh.DaftarVerifikasi)))
+	mux.Handle("POST /api/verifikasi/{kode}/periksa", h.Protect(http.HandlerFunc(mh.PeriksaVerifikasi)))
+	mux.Handle("POST /api/verifikasi/{kode}/setujui", h.Protect(http.HandlerFunc(mh.SetujuiVerifikasi)))
+	mux.Handle("POST /api/verifikasi/{kode}/tolak", h.Protect(http.HandlerFunc(mh.TolakVerifikasi)))
+	mux.Handle("POST /api/pending/{kode}/kembalikan", h.Protect(http.HandlerFunc(mh.KembalikanPending)))
+	mux.Handle("GET /api/riwayat/{kode}", h.Protect(http.HandlerFunc(mh.RiwayatPengajuan)))
+	// Bank > Daftar Approval: pengajuan ber-SLIK yang sudah disetujui Komite (hanya baca).
+	mux.Handle("GET /api/approval", h.Protect(http.HandlerFunc(mh.DaftarApproval)))
+	mux.Handle("POST /api/approval/{kode}/setujui", h.Protect(http.HandlerFunc(mh.SetujuiApproval)))
+	mux.Handle("POST /api/approval/{kode}/tolak", h.Protect(http.HandlerFunc(mh.TolakApproval)))
+	mux.Handle("GET /api/checker-akad", h.Protect(http.HandlerFunc(mh.DaftarCheckerAkad)))
+	// Operasional › Daftar Komite: Revisi mengembalikan ke verifikator, Tolak memberi status Ditolak.
+	mux.Handle("POST /api/komite/{kode}/revisi", h.Protect(http.HandlerFunc(mh.RevisiKomite)))
+	mux.Handle("POST /api/komite/{kode}/setujui", h.Protect(http.HandlerFunc(mh.SetujuiKomite)))
+	mux.Handle("POST /api/komite/{kode}/tolak", h.Protect(http.HandlerFunc(mh.TolakKomite)))
+	mux.Handle("GET /api/pelengkapan", h.Protect(http.HandlerFunc(mh.DaftarPelengkapan)))
+	mux.Handle("POST /api/pelengkapan/{kode}/approve", h.Protect(http.HandlerFunc(mh.ApprovePelengkapan)))
+	mux.Handle("GET /api/dashboard/operasional", h.Protect(http.HandlerFunc(mh.DashboardOperasional)))
 
 	// SDM › Absensi (absen masuk/pulang dengan GPS dan foto; rekap untuk Admin/Manajer SDM).
 	if err := absensi.ImportLokasiKantor(absen); err != nil {

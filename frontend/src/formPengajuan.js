@@ -97,7 +97,8 @@ export const SECTIONS = [
   {
     judul: 'Data Pelayanan',
     fields: [
-      { key: 'unit_pelayanan', label: 'Unit Pelayanan', type: 'select', pilihan: 'unit' },
+      { key: 'area', label: 'Area', type: 'select', pilihan: 'area' },
+      { key: 'unit_pelayanan', label: 'Cabang', type: 'select', pilihan: 'unit' },
       { key: 'ao', label: 'Nama AO', type: 'select', pilihan: 'ao' },
     ],
   },

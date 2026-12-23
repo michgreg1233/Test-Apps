@@ -58,6 +58,8 @@ export const api = {
   simulasiBank: () => request('/api/simulasi/bank'),
   // Form Pengajuan Pinjaman: opsi unit/AO aktif, dan berkas PDF/MP4 per pengajuan.
   pengajuanOpsi: () => request('/api/pengajuan/opsi'),
+  // Daftar SLIK Ditolak (tahap slik) dan Approval Ditolak (tahap approval), dicek per submenu di backend.
+  pengajuanDitolak: (tahap) => request(`/api/pengajuan/ditolak?tahap=${enc(tahap)}`),
   berkasPengajuan: (kode) => request(`/api/master/pengajuan/${enc(kode)}/berkas`),
   unggahBerkas: (kode, jenis, file) => {
     const fd = new FormData()

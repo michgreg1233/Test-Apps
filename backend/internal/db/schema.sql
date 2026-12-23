@@ -366,6 +366,21 @@ CREATE TABLE IF NOT EXISTS account_officer (
     status          TEXT NOT NULL DEFAULT 'Aktif'
 );
 
+-- Cabang yang bisa dilayani AO (satu AO bisa banyak cabang, satu cabang bisa banyak AO).
+-- Kolom account_officer.unit tetap ada (wajib, berisi cabang pertama) dan tidak dihapus.
+CREATE TABLE IF NOT EXISTS account_officer_cabang (
+    ao    TEXT NOT NULL REFERENCES account_officer(kode) ON DELETE CASCADE,
+    unit  TEXT NOT NULL REFERENCES unit_pelayanan(kode) ON DELETE CASCADE,
+    PRIMARY KEY (ao, unit)
+);
+-- Isi awal dari kolom unit yang lama (aman dijalankan berulang).
+INSERT INTO account_officer_cabang (ao, unit)
+    SELECT kode, unit FROM account_officer WHERE unit IS NOT NULL
+    ON CONFLICT DO NOTHING;
+
+-- Area pengajuan (pilihan tunggal di Data Pelayanan). Cabang difilter menurut area ini.
+ALTER TABLE pengajuan ADD COLUMN IF NOT EXISTS area TEXT;
+
 -- Data karyawan (menu SDM › Data Karyawan).
 CREATE TABLE IF NOT EXISTS karyawan (
     kode           TEXT PRIMARY KEY,

@@ -53,13 +53,34 @@ function keAkses(pilih) {
   return out
 }
 
-export default function AksesTree({ akses, user, editable = false, onSave }) {
+// `salinDari` (daftar role) dan `kodeSendiri` dipakai di popup Daftar Role: dropdown untuk menyalin akses menu role lain.
+// Salin hanya mengisi centang di layar; tetap perlu menekan Simpan. Tata letak: pohon di kiri, salin di kanan.
+export default function AksesTree({ akses, user, editable = false, onSave, salinDari, kodeSendiri }) {
   const awal = akses ?? user?.akses ?? []
   const [pilih, setPilih] = useState(() => dariAkses(awal))
-  const [status, setStatus] = useState('') // '', 'simpan', 'gagal'
+  const [status, setStatus] = useState('') // '', 'simpan', 'gagal', 'salin', 'salin-gagal'
   const [pesan, setPesan] = useState('')
   const [busy, setBusy] = useState(false)
   const [kotor, setKotor] = useState(false)
+  const [sumber, setSumber] = useState('')
+
+  const salin = () => {
+    if (!sumber) {
+      setStatus('salin-gagal')
+      setPesan('Pilih role sumber dulu.')
+      return
+    }
+    const dari = (salinDari ?? []).find((r) => r.kode === sumber)
+    if (!dari) {
+      setStatus('salin-gagal')
+      setPesan('Role sumber tidak ditemukan. Muat ulang halaman lalu coba lagi.')
+      return
+    }
+    setPilih(dariAkses(dari.akses ?? []))
+    setKotor(true)
+    setStatus('salin')
+    setPesan(`Akses menu disalin dari ${dari.nama}. Tekan Simpan untuk menyimpan.`)
+  }
 
   const ubah = (fn) => {
     setPilih((cur) => {
@@ -96,8 +117,9 @@ export default function AksesTree({ akses, user, editable = false, onSave }) {
     }
   }
 
-  return (
-    <div className="akses-tree">
+  const adaSalin = editable && salinDari
+  const pohon = (
+    <div className="akses-kiri">
       {MENU.map((m) => {
         const izin = m.submenus.map((s) => pilih.has(accessKey(m, s)))
         const semua = izin.every(Boolean)
@@ -128,10 +150,36 @@ export default function AksesTree({ akses, user, editable = false, onSave }) {
           </details>
         )
       })}
+    </div>
+  )
+
+  return (
+    <div className="akses-tree">
+      {adaSalin ? (
+        <div className="akses-dua-kolom">
+          {pohon}
+          <aside className="akses-kanan">
+            <label>
+              <span>Salin akses menu dari</span>
+              <select value={sumber} onChange={(e) => setSumber(e.target.value)}>
+                <option value="">— Pilih role —</option>
+                {salinDari.filter((r) => r.kode !== kodeSendiri).map((r) => (
+                  <option key={r.kode} value={r.kode}>{r.nama}</option>
+                ))}
+              </select>
+            </label>
+            <button type="button" className="btn-outline" onClick={salin}>Salin akses</button>
+          </aside>
+        </div>
+      ) : (
+        pohon
+      )}
       {editable && (
         <div className="akses-simpan">
           {status === 'simpan' && <div className="success" role="status">{pesan}</div>}
           {status === 'gagal' && <div className="alert" role="alert">{pesan}</div>}
+          {status === 'salin' && <div className="muted" role="status">{pesan}</div>}
+          {status === 'salin-gagal' && <div className="alert" role="alert">{pesan}</div>}
           <button type="button" className="btn-primary" disabled={busy || !kotor} onClick={simpan}>
             {busy ? 'Menyimpan…' : 'Simpan'}
           </button>

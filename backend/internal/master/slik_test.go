@@ -162,7 +162,7 @@ func cariBarisSlik(t *testing.T, body, kode string) map[string]any {
 // Kolom Unit Pelayanan di daftar SLIK menampilkan nama unit, bukan kodenya (permintaan Mich, 2026-12-19).
 func TestDaftarSlikNamaUnit(t *testing.T) {
 	mux, c := setupBerkas(t)
-	unit := do(mux, c["admin"], "POST", "/api/master/unit-pelayanan", `{"nama":"Unit Cempaka Pusat"}`)
+	unit := do(mux, c["admin"], "POST", "/api/master/unit-pelayanan", `{"nama":"Unit Cempaka Pusat","status":"INACTIVE"}`)
 	kodeUnit := regexp.MustCompile(`"kode":"([A-Z0-9-]+)"`).FindStringSubmatch(unit.Body.String())
 	if unit.Code != 201 || kodeUnit == nil {
 		t.Fatalf("buat unit harus 201 dengan kode, dapat %d %s", unit.Code, unit.Body)

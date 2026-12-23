@@ -1,6 +1,7 @@
 package master
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -45,6 +46,10 @@ func (p *PGStore) List(entity string) ([]Row, error) {
 		return nil, err
 	}
 	res := make([]Row, len(out))
+	cabang, err := p.daftarCabangAO(entity)
+	if err != nil {
+		return nil, err
+	}
 	for i, r := range out {
 		for k, v := range r {
 			switch x := v.(type) {
@@ -74,6 +79,13 @@ func (p *PGStore) List(entity string) ([]Row, error) {
 			for _, k := range kolomBankLama {
 				delete(r, k)
 			}
+		}
+		if entity == "account-officer" {
+			list := cabang[fmt.Sprint(r["kode"])]
+			if list == nil {
+				list = []string{}
+			}
+			r["cabang"] = list
 		}
 		res[i] = r
 	}
@@ -140,6 +152,31 @@ func (p *PGStore) Create(entity string, in map[string]string) (Row, error) {
 				return InputError(fmt.Sprintf("%s %v tidak ditemukan", f.label, row[f.key]))
 			}
 		}
+		if entity == "account-officer" {
+			form, _ := row["cabang"].([]string)
+			fin, err := cabangAOFinal(form, nil, func(k string) (string, bool, error) { return statusUnitTx(ctx, tx, k) })
+			if err != nil {
+				return err
+			}
+			row["cabang"] = fin
+			row["unit"] = fin[0]
+		}
+		// Daftar kode (mis. cabang AO) harus ada di tabel rujukannya.
+		for _, f := range fields {
+			list, ok := row[f.key].([]string)
+			if !ok || f.ref == "" {
+				continue
+			}
+			for _, k := range list {
+				var ada bool
+				if err := tx.QueryRow(ctx, fmt.Sprintf(`SELECT EXISTS (SELECT 1 FROM %s WHERE kode = $1)`, table(f.ref)), k).Scan(&ada); err != nil {
+					return err
+				}
+				if !ada {
+					return InputError(fmt.Sprintf("%s %v tidak ditemukan", f.label, k))
+				}
+			}
+		}
 		// Kode otomatis: lanjut dari nomor terbesar (nomor urut tersimpan atau kode
 		// terbesar di tabel, mis. data contoh/impor), lalu pastikan belum dipakai.
 		c := codes[entity]
@@ -166,7 +203,10 @@ func (p *PGStore) Create(entity string, in map[string]string) (Row, error) {
 				break
 			}
 		}
-		return insertRow(tx, entity, row)
+		if err := insertRow(tx, entity, row); err != nil {
+			return err
+		}
+		return insertCabangAO(ctx, tx, entity, row)
 	})
 	if err != nil {
 		return nil, err
@@ -184,7 +224,7 @@ func insertRow(tx pgx.Tx, entity string, row Row) error {
 	args := make([]any, 0, len(row))
 	marks := make([]string, 0, len(row))
 	for k, v := range row {
-		if k == "produk" {
+		if k == "produk" || k == "cabang" {
 			continue // disimpan di tabel bank_produk
 		}
 		cols = append(cols, k) // kunci berasal dari definisi `editable`/data contoh, bukan input bebas
@@ -206,6 +246,75 @@ func insertRow(tx pgx.Tx, entity string, row Row) error {
 		}
 	}
 	return nil
+}
+
+// statusUnitTx: status cabang (unit_pelayanan) menurut kode, dibaca dalam transaksi.
+func statusUnitTx(ctx context.Context, tx pgx.Tx, kode string) (string, bool, error) {
+	var st string
+	err := tx.QueryRow(ctx, `SELECT status FROM unit_pelayanan WHERE kode = $1`, kode).Scan(&st)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return st, true, nil
+}
+
+// cabangTerhubungTx: cabang yang sudah terhubung ke AO ini di account_officer_cabang.
+func cabangTerhubungTx(ctx context.Context, tx pgx.Tx, ao string) ([]string, error) {
+	rows, err := tx.Query(ctx, `SELECT unit FROM account_officer_cabang WHERE ao = $1 ORDER BY unit`, ao)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var u string
+		if err := rows.Scan(&u); err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}
+
+// insertCabangAO mencatat cabang AO di tabel account_officer_cabang (satu AO bisa banyak cabang).
+// Hanya untuk entity account-officer; entity lain dilewati.
+func insertCabangAO(ctx context.Context, tx pgx.Tx, entity string, row Row) error {
+	list, ok := row["cabang"].([]string)
+	if entity != "account-officer" || !ok {
+		return nil
+	}
+	for _, unit := range list {
+		if _, err := tx.Exec(ctx, `INSERT INTO account_officer_cabang (ao, unit) VALUES ($1, $2) ON CONFLICT DO NOTHING`, row["kode"], unit); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// daftarCabangAO mengambil cabang tiap AO dari account_officer_cabang. Untuk entity lain hasilnya kosong.
+func (p *PGStore) daftarCabangAO(entity string) (map[string][]string, error) {
+	out := map[string][]string{}
+	if entity != "account-officer" {
+		return out, nil
+	}
+	ctx, cancel := db.Ctx()
+	defer cancel()
+	rows, err := p.pool.Query(ctx, `SELECT ao, unit FROM account_officer_cabang ORDER BY ao, unit`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var ao, unit string
+		if err := rows.Scan(&ao, &unit); err != nil {
+			return nil, err
+		}
+		out[ao] = append(out[ao], unit)
+	}
+	return out, rows.Err()
 }
 
 func (p *PGStore) Delete(entity, kode string) error {
@@ -288,7 +397,7 @@ func (p *PGStore) Update(entity, kode string, in map[string]string) (Row, error)
 		args := []any{kode}
 		cols := []string{}
 		for _, f := range fields {
-			if f.kind != "produk" {
+			if f.kind != "produk" && f.kind != "refmulti" {
 				cols = append(cols, f.key)
 			}
 		}
@@ -311,6 +420,39 @@ func (p *PGStore) Update(entity, kode string, in map[string]string) (Row, error)
 			}
 			if !ok {
 				return InputError(fmt.Sprintf("%s %v tidak ditemukan", f.label, row[f.key]))
+			}
+		}
+		// AO: cabang nonaktif yang sudah terhubung dipertahankan; pilihan form dicek lewat cabangAOFinal.
+		if entity == "account-officer" {
+			form, _ := row["cabang"].([]string)
+			sudah, err := cabangTerhubungTx(ctx, tx, kode)
+			if err != nil {
+				return err
+			}
+			fin, err := cabangAOFinal(form, sudah, func(k string) (string, bool, error) { return statusUnitTx(ctx, tx, k) })
+			if err != nil {
+				return err
+			}
+			row["cabang"] = fin
+		}
+		// AO: cabang disimpan di account_officer_cabang (daftar lengkap), dan kolom unit diisi cabang pertama.
+		if list, ok := row["cabang"].([]string); ok && entity == "account-officer" {
+			for _, k := range list {
+				var ada bool
+				if err := tx.QueryRow(ctx, fmt.Sprintf(`SELECT EXISTS (SELECT 1 FROM %s WHERE kode = $1)`, table("unit-pelayanan")), k).Scan(&ada); err != nil {
+					return err
+				}
+				if !ada {
+					return InputError(fmt.Sprintf("Cabang %v tidak ditemukan", k))
+				}
+			}
+			args = append(args, list[0])
+			sets = append(sets, fmt.Sprintf("unit = $%d", len(args)))
+			if _, err := tx.Exec(ctx, `DELETE FROM account_officer_cabang WHERE ao = $1`, kode); err != nil {
+				return err
+			}
+			if err := insertCabangAO(ctx, tx, entity, Row{"kode": kode, "cabang": list}); err != nil {
+				return err
 			}
 		}
 		q := fmt.Sprintf(`UPDATE %s SET %s WHERE kode = $1`, table(entity), strings.Join(sets, ", "))

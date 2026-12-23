@@ -39,9 +39,11 @@ export default function RecordForm({ entity, form, row, onClose, onSaved }) {
             const labelRole = (r) => (r.prefix ? `${r.nama} (${r.prefix})` : r.nama)
             const opts = d.rows.map((r) => ({
               value: r[f.refValue || 'kode'],
-              label: f.ref === 'roles' ? labelRole(r) : f.ref === 'sub-roles' ? r.nama : optionLabel(r),
+              // Cabang ditampilkan namanya saja (kode tetap dikirim sebagai nilai).
+              label: f.ref === 'roles' ? labelRole(r) : f.ref === 'sub-roles' || f.ref === 'unit-pelayanan' || f.ref === 'area-pelayanan' ? r.nama : optionLabel(r),
             }))
-            setOptions((o) => ({ ...o, [f.key]: opts }))
+            // Baris mentah disimpan juga: refFilter (mis. cabang aktif dari area terpilih) dihitung saat render.
+            setOptions((o) => ({ ...o, [f.key]: opts, [`${f.key}_mentah`]: d.rows }))
           })
           .catch((e) => alive && setError(`Gagal memuat pilihan ${f.label}: ${e.message}`)),
       )
@@ -84,21 +86,32 @@ export default function RecordForm({ entity, form, row, onClose, onSaved }) {
   }
 
   const renderField = (f) => {
+    // Field yang disembunyikan (mis. Cabang saat Area belum dipilih) tidak ditampilkan.
+    if (f.hideIf && f.hideIf(values)) return null
     if (f.type === 'multi') {
       const cur = values[f.key]
+      // Pilihan: daftar tetap (f.options), atau daftar dari tabel lain bila ada ref (mis. cabang AO).
+      // Pilihan dari tabel lain disaring refFilter(baris, isian form), misalnya cabang aktif dari area terpilih.
+      const list = f.ref
+        ? (options[`${f.key}_mentah`] || [])
+            .filter((r) => !f.refFilter || f.refFilter(r, values))
+            .map((r) => ({ value: r[f.refValue || 'kode'], label: f.ref === 'unit-pelayanan' ? r.nama : optionLabel(r) }))
+        : f.options.map((o) => ({ value: o, label: o }))
       const toggle = (o) =>
         setValues((s) => ({
           ...s,
-          [f.key]: cur.includes(o) ? cur.filter((x) => x !== o) : f.options.filter((x) => x === o || cur.includes(x)),
+          [f.key]: cur.includes(o)
+            ? cur.filter((x) => x !== o)
+            : list.map((x) => x.value).filter((x) => x === o || cur.includes(x)),
         }))
       return (
         <div key={f.key} className="multi-field">
           <span className="multi-label">{f.label}</span>
           <div className="multi-options">
-            {f.options.map((o) => (
-              <label key={o} className={`chip ${cur.includes(o) ? 'on' : ''}`}>
-                <input type="checkbox" checked={cur.includes(o)} onChange={() => toggle(o)} />
-                {o}
+            {list.map((o) => (
+              <label key={o.value} className={`chip ${cur.includes(o.value) ? 'on' : ''}`}>
+                <input type="checkbox" checked={cur.includes(o.value)} onChange={() => toggle(o.value)} />
+                {o.label}
               </label>
             ))}
           </div>
